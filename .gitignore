@@ -1,0 +1,12 @@
+.DS_Store
+.idea/
+.vscode/
+.cache/
+.data/
+data/
+target/
+out/
+*.log
+*.class
+hs_err_pid*
+replay_pid*

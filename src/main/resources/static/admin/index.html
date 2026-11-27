@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <title>ParrotBox 管理</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<div class="app" data-app>
+    <section class="login" data-view="login" hidden>
+        <form class="card login-card" data-login-form>
+            <h1>ParrotBox 管理</h1>
+            <label class="field">
+                <span>管理密码</span>
+                <input type="password" name="password" autocomplete="current-password" required>
+            </label>
+            <p class="error" data-login-error role="alert" hidden></p>
+            <button class="button primary" type="submit">登录</button>
+        </form>
+    </section>
+
+    <section class="disabled" data-view="disabled" hidden>
+        <div class="card login-card">
+            <h1>管理后台未启用</h1>
+            <p class="muted">设置环境变量 <code>ADMIN_PASSWORD</code> 后重启服务即可使用。</p>
+        </div>
+    </section>
+
+    <div class="shell" data-view="main" hidden>
+        <header class="header">
+            <div class="brand"><span class="brand-dot"></span>ParrotBox</div>
+            <nav class="tabs" role="tablist" aria-label="管理分区">
+                <button class="tab" role="tab" type="button" data-tab="pages" aria-selected="true">分享页</button>
+                <button class="tab" role="tab" type="button" data-tab="clients" aria-selected="false">调用方</button>
+                <button class="tab" role="tab" type="button" data-tab="image" aria-selected="false">封面图</button>
+                <button class="tab" role="tab" type="button" data-tab="audio" aria-selected="false">朗读</button>
+                <button class="tab" role="tab" type="button" data-tab="general" aria-selected="false">通用</button>
+            </nav>
+            <button class="button ghost" type="button" data-logout>退出</button>
+        </header>
+
+        <main class="main">
+            <section data-panel="pages" role="tabpanel">
+                <div class="toolbar">
+                    <select data-page-status aria-label="按状态筛选">
+                        <option value="">全部</option>
+                        <option value="active">有效</option>
+                        <option value="revoked">已撤下</option>
+                        <option value="expired">已过期</option>
+                    </select>
+                    <input type="search" data-page-search placeholder="搜索标题或页面 id" aria-label="搜索">
+                    <button class="button" type="button" data-page-refresh>刷新</button>
+                </div>
+                <p class="muted small" data-page-total></p>
+                <div class="list" data-page-list></div>
+                <div class="pager">
+                    <button class="button" type="button" data-page-prev>上一页</button>
+                    <button class="button" type="button" data-page-next>下一页</button>
+                </div>
+            </section>
+
+            <section data-panel="clients" role="tabpanel" hidden>
+                <div class="card">
+                    <h2>调用方</h2>
+                    <p class="muted">每个调用方一个访问密钥，用于 MCP（<code>/mcp</code>）和 HTTP 接口（<code>/api/v1</code>）。调用方只能看到和管理自己创建的分享页。停用后密钥立即失效。</p>
+                    <form class="inline-form" data-client-form>
+                        <input name="name" placeholder="名称，例如 BubblePilot" maxlength="80" required aria-label="调用方名称">
+                        <button class="button primary" type="submit">新建密钥</button>
+                    </form>
+                    <div class="key-reveal" data-client-key hidden>
+                        <p><strong>新密钥只显示这一次</strong>，请现在复制保存：</p>
+                        <div class="copy-row"><code data-client-key-value></code><button class="button" type="button" data-copy-key>复制</button></div>
+                    </div>
+                </div>
+                <div class="list" data-client-list></div>
+            </section>
+
+            <section data-panel="image" role="tabpanel" hidden>
+                <form class="card form" data-settings-form="image">
+                    <h2>封面图</h2>
+                    <p class="muted">调用 OpenAI Images 兼容接口生成，统一裁成 1200×630。</p>
+                    <label class="check"><input type="checkbox" name="enabled"> 启用封面生成</label>
+                    <div class="grid">
+                        <label class="field"><span>接口地址</span><input name="baseUrl" placeholder="https://api.openai.com" autocomplete="off"></label>
+                        <label class="field"><span>接口路径</span><input name="endpointPath" placeholder="/v1/images/generations" autocomplete="off"></label>
+                        <label class="field"><span>API Key</span><input name="apiKey" type="password" autocomplete="new-password" data-key-input></label>
+                        <label class="field"><span>模型</span><input name="model" placeholder="gpt-image-1" autocomplete="off"></label>
+                        <label class="field"><span>尺寸</span>
+                            <select name="imageSize">
+                                <option value="1536x1024">1536×1024（横版）</option>
+                                <option value="1024x1024">1024×1024</option>
+                                <option value="1024x1536">1024×1536</option>
+                                <option value="auto">auto</option>
+                            </select>
+                        </label>
+                        <label class="field"><span>质量</span><input name="quality" placeholder="auto / low / medium / high" autocomplete="off"></label>
+                        <label class="field"><span>输出格式</span>
+                            <select name="outputFormat"><option value="png">PNG</option><option value="jpg">JPG</option></select>
+                        </label>
+                        <label class="field"><span>超时（秒）</span><input name="requestTimeoutSeconds" type="number" min="10" max="1800"></label>
+                    </div>
+                    <label class="check" data-clear-key hidden><input type="checkbox" name="clearApiKey"> 清除已保存的 API Key</label>
+                    <label class="field"><span>默认风格</span><textarea name="stylePrompt" rows="3"></textarea></label>
+                    <label class="field"><span>提示词模板</span><textarea name="promptTemplate" rows="12" spellcheck="false"></textarea>
+                        <small class="muted">可用占位符：{{title}} {{subtitle}} {{excerpt}}（正文前 1500 字）{{style}}（默认风格加上调用方传的 image_style）。</small>
+                    </label>
+                    <div class="actions">
+                        <button class="button primary" type="submit">保存</button>
+                        <button class="button" type="button" data-test="image">生成测试图（会计费）</button>
+                        <span class="status" data-form-status role="status"></span>
+                    </div>
+                    <img class="test-image" data-test-output alt="测试封面" hidden>
+                </form>
+            </section>
+
+            <section data-panel="audio" role="tabpanel" hidden>
+                <form class="card form" data-settings-form="audio">
+                    <h2>朗读</h2>
+                    <p class="muted">把标题、副标题和正文转成纯文本后整篇合成一段音频。</p>
+                    <label class="check"><input type="checkbox" name="enabled"> 启用朗读</label>
+                    <div class="grid">
+                        <label class="field"><span>服务类型</span>
+                            <select name="providerType">
+                                <option value="OPENAI_COMPATIBLE">OpenAI 兼容（/v1/audio/speech）</option>
+                                <option value="MIMO_TTS">小米 MiMo TTS</option>
+                            </select>
+                        </label>
+                        <label class="field"><span>接口地址</span><input name="baseUrl" autocomplete="off"></label>
+                        <label class="field"><span>接口路径</span><input name="endpointPath" autocomplete="off"></label>
+                        <label class="field"><span>API Key</span><input name="apiKey" type="password" autocomplete="new-password" data-key-input></label>
+                        <label class="field"><span>模型</span><input name="model" autocomplete="off"></label>
+                        <label class="field"><span>音色</span><input name="voice" autocomplete="off"></label>
+                        <label class="field"><span>风格 / 语气标签</span><input name="style" placeholder="例如 newscast；MiMo 填 四川话、活泼 等" autocomplete="off"></label>
+                        <label class="field"><span>语速</span><input name="speed" type="number" min="0.5" max="2.5" step="0.1"></label>
+                        <label class="field"><span>音调</span><input name="pitch" type="number" min="-50" max="50" step="1"></label>
+                        <label class="field"><span>输出格式</span>
+                            <select name="outputFormat"><option value="mp3">MP3</option><option value="wav">WAV</option></select>
+                        </label>
+                        <label class="field"><span>超时（秒）</span><input name="requestTimeoutSeconds" type="number" min="10" max="1800"></label>
+                        <label class="field"><span>最多朗读字数</span><input name="maxChars" type="number" min="100" max="50000"></label>
+                    </div>
+                    <label class="check" data-clear-key hidden><input type="checkbox" name="clearApiKey"> 清除已保存的 API Key</label>
+                    <div class="actions">
+                        <button class="button primary" type="submit">保存</button>
+                        <button class="button" type="button" data-test="audio">试听</button>
+                        <span class="status" data-form-status role="status"></span>
+                    </div>
+                    <audio class="test-audio" data-test-output controls hidden></audio>
+                </form>
+            </section>
+
+            <section data-panel="general" role="tabpanel" hidden>
+                <form class="card form" data-settings-form="general">
+                    <h2>通用</h2>
+                    <label class="field"><span>默认有效期（天）</span><input name="defaultExpireDays" type="number" min="0" max="3650">
+                        <small class="muted">调用方没有指定 expires_in_days 时使用。0 表示永久有效。</small>
+                    </label>
+                    <div class="actions">
+                        <button class="button primary" type="submit">保存</button>
+                        <span class="status" data-form-status role="status"></span>
+                    </div>
+                </form>
+            </section>
+        </main>
+    </div>
+</div>
+
+<dialog class="dialog" data-page-dialog aria-labelledby="page-dialog-title">
+    <div class="dialog-body">
+        <div class="dialog-head">
+            <h2 id="page-dialog-title" data-detail-title></h2>
+            <button class="button ghost" type="button" data-dialog-close aria-label="关闭">关闭</button>
+        </div>
+        <div data-detail></div>
+    </div>
+</dialog>
+
+<script type="module" src="/admin/admin.js"></script>
+</body>
+</html>

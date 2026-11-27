@@ -1,0 +1,23 @@
+# NAS (Dockge) stack for parrotbox-dev. Values in ${...} come from the stack's .env (see .env.example).
+services:
+  parrotbox:
+    image: ghcr.io/shigella520/parrotbox:dev
+    environment:
+      TZ: Asia/Shanghai
+      PORT: 8080
+      BASE_URL: ${BASE_URL}
+      DATA_DIR: /data
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      WORKER_THREADS: 3
+      LOG_LEVEL: INFO
+    volumes:
+      - ./data:/data
+    restart: always
+    networks:
+      macvlan_net:
+        ipv4_address: ${PARROTBOX_IP:-192.168.31.75}
+
+networks:
+  macvlan_net:
+    external: true
+    name: macvlan_gw11

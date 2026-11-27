@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "parrotbox",
+  "version": "0.1.0",
+  "description": "把总结、周报等文字生成带封面图和朗读音频的公开分享页，返回链接。封面和朗读会调用计费接口。"
+}
