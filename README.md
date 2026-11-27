@@ -63,6 +63,8 @@ ParrotBox 把一段 Markdown 文字（周报、群聊总结、读书笔记……
 
 错误返回 `{"error": "invalid_argument" | "not_found" | "conflict" | "unauthorized", "message": "..."}`。
 
+通过公网地址（经过 Cloudflare）调用时注意两点：Cloudflare 会掐断超过 100 秒的响应，所以 `wait_seconds` 不要超过 90；Cloudflare 的浏览器完整性检查会拦截 Python 默认的 `Python-urllib` User-Agent（错误码 1010），请求时带上自己的 User-Agent。局域网直连没有这两个限制。
+
 ## 运行
 
 ```sh

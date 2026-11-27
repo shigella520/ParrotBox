@@ -1,5 +1,7 @@
 package io.github.shigella520.parrotbox.settings;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.Locale;
 
 /** Narration (TTS) provider settings. */
@@ -30,6 +32,7 @@ public record AudioSettings(
                 "", "mp3", 180, 8000);
     }
 
+    @JsonIgnore
     public boolean isMimo() {
         return MIMO.equals(providerType);
     }
