@@ -227,6 +227,18 @@ class ParrotBoxFlowTest {
     }
 
     @Test
+    void homePageShowsOnlyAggregateNumbers() throws Exception {
+        TestClient caller = newCaller("秘密调用方甲");
+        JsonNode page = caller.post("/api/v1/pages", Map.of("title", "绝密家庭会议纪要", "markdown", "内部内容",
+                "cover", false, "narration", false)).json();
+        TestClient.Response home = new TestClient(port).get("/");
+        assertThat(home.status()).isEqualTo(200);
+        assertThat(home.text()).contains("累计分享页", "最近 30 天每天新建的分享页", "查看每日数据");
+        assertThat(home.text()).doesNotContain("绝密家庭会议纪要", page.path("id").asText(), "秘密调用方甲");
+        assertThat(home.header("Content-Security-Policy")).contains("script-src 'self'");
+    }
+
+    @Test
     void rejectsInvalidInput() throws Exception {
         TestClient caller = newCaller("invalid");
         TestClient.Response missing = caller.post("/api/v1/pages", Map.of("markdown", "正文"));

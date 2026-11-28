@@ -30,6 +30,7 @@ ParrotBox 是一个小而独立的分享服务。AI 应用或任何程序把一�
 - **给 AI 用的接口**：提供 MCP 工具，[BubblePilot](https://github.com/shigella520/BubblePilot) 这类 AI 应用可以直接调用；不走 MCP 的程序用 HTTP 接口，功能相同。
 - **服务商可替换**：封面用 OpenAI Images 兼容接口，朗读用 OpenAI 语音兼容接口或小米 MiMo TTS，都在管理后台配置。
 - **可管可撤**：每个调用方一个密钥、只能管理自己的页面；页面可以撤下、重新生成、设置有效期，并且不会被搜索引擎收录。
+- **公开主页**：首页介绍项目，并展示累计分享页、封面、朗读、访问量和最近 30 天的新建趋势。只有汇总数字，不会露出任何页面的标题或链接。
 
 配图、朗读和分享页的做法来自 [LinkPeek](https://github.com/shigella520/LinkPeek) 的“分享总结”，ParrotBox 把它独立出来，让更多应用可以用。
 

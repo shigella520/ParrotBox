@@ -1,0 +1,212 @@
+/* Home page. Builds on /share/page.css (topbar, backdrop, cards, hero). */
+
+.home-shell { padding-bottom: 48px; }
+
+.home-hero { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: center; }
+.home-hero-visual { display: grid; place-items: center; padding: 12px; }
+.home-hero-visual img { width: min(300px, 100%); height: auto; filter: drop-shadow(0 26px 40px rgba(10, 132, 255, 0.18)); }
+.home-hero-copy h1 { font-size: clamp(30px, 4vw, 48px); line-height: 1.12; }
+.home-hero-copy .description { font-size: 17px; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.home-button {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px;
+    border-radius: 999px; border: 1px solid rgba(20, 20, 20, 0.1); background: rgba(255, 255, 255, 0.86);
+    color: var(--text); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-soft);
+    transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.home-button.primary { background: linear-gradient(135deg, #111111, #363636); border-color: transparent; color: #fff; }
+.home-button:hover { transform: translateY(-1px); }
+.home-button:focus-visible { outline: 3px solid rgba(10, 132, 255, 0.5); outline-offset: 3px; }
+
+.home-section { margin-top: 26px; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 18px; }
+.section-head h2 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+.section-note { margin: 0; color: var(--muted); font-size: 13px; }
+
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
+.stat-tile { padding: 16px 18px; border-radius: 20px; background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(20, 20, 20, 0.06); }
+.stat-tile dt { color: var(--muted); font-size: 13px; }
+.stat-tile dd { margin: 6px 0 0; font-size: 30px; font-weight: 650; letter-spacing: -0.02em; color: var(--text); }
+
+.chart-block { margin-top: 28px; }
+.chart-title { margin: 0 0 14px; font-size: 16px; font-weight: 600; color: var(--text); }
+.chart { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 220px auto; column-gap: 10px; row-gap: 8px; padding-top: 52px; }
+.chart-y { position: relative; display: grid; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.chart-y span { align-self: start; transform: translateY(-50%); line-height: 1; }
+.chart-y .chart-y-zero { position: absolute; right: 0; bottom: 0; transform: translateY(50%); }
+.chart-plot { position: relative; border-bottom: 1px solid rgba(20, 20, 20, 0.22); }
+.chart-grid { position: absolute; inset: 0; display: grid; pointer-events: none; }
+.chart-grid span { border-top: 1px solid rgba(20, 20, 20, 0.08); }
+.rows-1 { grid-template-rows: repeat(1, 1fr); }
+.rows-2 { grid-template-rows: repeat(2, 1fr); }
+.rows-3 { grid-template-rows: repeat(3, 1fr); }
+.rows-4 { grid-template-rows: repeat(4, 1fr); }
+.chart-bars { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.chart-col { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; cursor: default; outline: none; }
+.chart-col::before { content: ""; position: absolute; inset: 0 1px; border-radius: 6px; }
+.chart-col:hover::before, .chart-col:focus-visible::before { background: rgba(10, 132, 255, 0.06); }
+.chart-col:focus-visible::before { box-shadow: inset 0 0 0 2px rgba(10, 132, 255, 0.55); }
+.chart-bar { position: relative; width: min(24px, calc(100% - 2px)); border-radius: 4px 4px 0 0; background: #0a84ff; transition: background 120ms ease; }
+.chart-col:hover .chart-bar, .chart-col:focus-visible .chart-bar { background: #4aa3ff; }
+.chart-tip {
+    position: absolute; left: 50%; top: -10px; z-index: 2; transform: translate(-50%, -100%);
+    display: grid; gap: 2px; min-width: 76px; padding: 8px 12px; border-radius: 12px; white-space: nowrap;
+    background: #fff; border: 1px solid rgba(20, 20, 20, 0.08); box-shadow: 0 12px 28px rgba(16, 19, 23, 0.14);
+    color: var(--muted); font-size: 12px; text-align: center; opacity: 0; pointer-events: none; transition: opacity 120ms ease;
+}
+.chart-tip strong { color: var(--text); font-size: 15px; font-weight: 650; }
+.edge-start .chart-tip { left: 0; transform: translate(0, -100%); text-align: left; }
+.edge-end .chart-tip { left: auto; right: 0; transform: translate(0, -100%); text-align: right; }
+.chart-col:hover .chart-tip, .chart-col:focus-visible .chart-tip { opacity: 1; }
+.chart-x { grid-column: 2; display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+
+.chart-table { margin-top: 16px; color: var(--muted); font-size: 13px; }
+.chart-table summary { cursor: pointer; width: fit-content; border-radius: 6px; }
+.chart-table summary:focus-visible { outline: 2px solid rgba(10, 132, 255, 0.55); outline-offset: 2px; }
+.chart-table table { margin-top: 10px; border-collapse: collapse; min-width: 240px; font-variant-numeric: tabular-nums; color: var(--text); }
+.chart-table th, .chart-table td { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid rgba(20, 20, 20, 0.06); }
+.chart-table th { color: var(--muted); font-weight: 600; }
+
+.home-features { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
+.feature { padding: 22px; border-radius: 28px; }
+.feature h3 { margin: 14px 0 8px; font-size: 18px; }
+.feature p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.feature-icon { display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: rgba(10, 132, 255, 0.1); }
+.feature-icon svg { width: 24px; height: 24px; fill: none; stroke: #0a84ff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.home-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.home-steps li { position: relative; display: grid; gap: 6px; padding: 18px 18px 18px 62px; border-radius: 20px; background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(20, 20, 20, 0.06); counter-increment: step; }
+.home-steps li::before {
+    content: counter(step); position: absolute; left: 18px; top: 18px; display: grid; place-items: center; width: 30px; height: 30px;
+    border-radius: 999px; background: linear-gradient(135deg, #111111, #363636); color: #fff; font-weight: 700; font-size: 14px;
+}
+.home-steps strong { font-size: 16px; }
+.home-steps span { color: var(--muted); font-size: 14px; line-height: 1.65; }
+.home-steps code { padding: 1px 6px; border-radius: 6px; background: rgba(10, 132, 255, 0.1); font-family: var(--font-mono); font-size: 0.9em; }
+
+.footer a { color: inherit; }
+
+@media (max-width: 980px) {
+    .home-features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .home-steps { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+    .home-hero { grid-template-columns: 1fr; text-align: left; }
+    .home-hero-visual img { width: min(200px, 60%); }
+}
+@media (max-width: 520px) {
+    .home-hero-copy h1 { font-size: 27px; }
+    .home-hero-copy .description { font-size: 15px; }
+    .home-button { flex: 1 1 auto; }
+    .home-section { margin-top: 18px; }
+    .section-head h2 { font-size: 22px; }
+    .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stat-tile { padding: 14px; border-radius: 16px; }
+    .stat-tile dd { font-size: 24px; }
+    .chart { grid-template-rows: 170px auto; column-gap: 6px; }
+    .chart-bar { border-radius: 2px 2px 0 0; }
+    .home-features { grid-template-columns: 1fr; gap: 12px; margin-top: 18px; }
+    .feature { padding: 18px; border-radius: 22px; }
+}
+
+/* Bar heights (inline styles are blocked by the page's CSP). */
+.h1 { height: 1%; }
+.h2 { height: 2%; }
+.h3 { height: 3%; }
+.h4 { height: 4%; }
+.h5 { height: 5%; }
+.h6 { height: 6%; }
+.h7 { height: 7%; }
+.h8 { height: 8%; }
+.h9 { height: 9%; }
+.h10 { height: 10%; }
+.h11 { height: 11%; }
+.h12 { height: 12%; }
+.h13 { height: 13%; }
+.h14 { height: 14%; }
+.h15 { height: 15%; }
+.h16 { height: 16%; }
+.h17 { height: 17%; }
+.h18 { height: 18%; }
+.h19 { height: 19%; }
+.h20 { height: 20%; }
+.h21 { height: 21%; }
+.h22 { height: 22%; }
+.h23 { height: 23%; }
+.h24 { height: 24%; }
+.h25 { height: 25%; }
+.h26 { height: 26%; }
+.h27 { height: 27%; }
+.h28 { height: 28%; }
+.h29 { height: 29%; }
+.h30 { height: 30%; }
+.h31 { height: 31%; }
+.h32 { height: 32%; }
+.h33 { height: 33%; }
+.h34 { height: 34%; }
+.h35 { height: 35%; }
+.h36 { height: 36%; }
+.h37 { height: 37%; }
+.h38 { height: 38%; }
+.h39 { height: 39%; }
+.h40 { height: 40%; }
+.h41 { height: 41%; }
+.h42 { height: 42%; }
+.h43 { height: 43%; }
+.h44 { height: 44%; }
+.h45 { height: 45%; }
+.h46 { height: 46%; }
+.h47 { height: 47%; }
+.h48 { height: 48%; }
+.h49 { height: 49%; }
+.h50 { height: 50%; }
+.h51 { height: 51%; }
+.h52 { height: 52%; }
+.h53 { height: 53%; }
+.h54 { height: 54%; }
+.h55 { height: 55%; }
+.h56 { height: 56%; }
+.h57 { height: 57%; }
+.h58 { height: 58%; }
+.h59 { height: 59%; }
+.h60 { height: 60%; }
+.h61 { height: 61%; }
+.h62 { height: 62%; }
+.h63 { height: 63%; }
+.h64 { height: 64%; }
+.h65 { height: 65%; }
+.h66 { height: 66%; }
+.h67 { height: 67%; }
+.h68 { height: 68%; }
+.h69 { height: 69%; }
+.h70 { height: 70%; }
+.h71 { height: 71%; }
+.h72 { height: 72%; }
+.h73 { height: 73%; }
+.h74 { height: 74%; }
+.h75 { height: 75%; }
+.h76 { height: 76%; }
+.h77 { height: 77%; }
+.h78 { height: 78%; }
+.h79 { height: 79%; }
+.h80 { height: 80%; }
+.h81 { height: 81%; }
+.h82 { height: 82%; }
+.h83 { height: 83%; }
+.h84 { height: 84%; }
+.h85 { height: 85%; }
+.h86 { height: 86%; }
+.h87 { height: 87%; }
+.h88 { height: 88%; }
+.h89 { height: 89%; }
+.h90 { height: 90%; }
+.h91 { height: 91%; }
+.h92 { height: 92%; }
+.h93 { height: 93%; }
+.h94 { height: 94%; }
+.h95 { height: 95%; }
+.h96 { height: 96%; }
+.h97 { height: 97%; }
+.h98 { height: 98%; }
+.h99 { height: 99%; }
+.h100 { height: 100%; }

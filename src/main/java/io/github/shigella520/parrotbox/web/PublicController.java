@@ -6,7 +6,9 @@ import io.github.shigella520.parrotbox.page.PageRecord;
 import io.github.shigella520.parrotbox.page.PageService;
 import io.github.shigella520.parrotbox.page.PageUrls;
 import io.github.shigella520.parrotbox.render.DefaultCover;
+import io.github.shigella520.parrotbox.render.HomeRenderer;
 import io.github.shigella520.parrotbox.render.PageRenderer;
+import io.github.shigella520.parrotbox.stats.StatsService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -36,16 +38,20 @@ public class PublicController {
     private final PageUrls urls;
     private final AssetStorage storage;
     private final DefaultCover defaultCover;
+    private final HomeRenderer homeRenderer;
+    private final StatsService stats;
     private final Clock clock;
     private final String contentSecurityPolicy;
 
     public PublicController(PageService pages, PageRenderer renderer, PageUrls urls, AssetStorage storage,
-                            DefaultCover defaultCover, Clock clock) {
+                            DefaultCover defaultCover, HomeRenderer homeRenderer, StatsService stats, Clock clock) {
         this.pages = pages;
         this.renderer = renderer;
         this.urls = urls;
         this.storage = storage;
         this.defaultCover = defaultCover;
+        this.homeRenderer = homeRenderer;
+        this.stats = stats;
         this.clock = clock;
         String origin = origin(urls.base());
         this.contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; "
@@ -140,7 +146,13 @@ public class PublicController {
 
     @GetMapping("/")
     public ResponseEntity<String> home() {
-        return notice(HttpStatus.OK, "ParrotBox", "把一段文字变成带封面图和朗读的分享页。");
+        return ResponseEntity.ok()
+                .contentType(HTML)
+                .cacheControl(CacheControl.noCache())
+                .header("Content-Security-Policy", contentSecurityPolicy)
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Referrer-Policy", "strict-origin-when-cross-origin")
+                .body(homeRenderer.render(stats.stats()));
     }
 
     @org.springframework.web.bind.annotation.ExceptionHandler(NotFoundException.class)
