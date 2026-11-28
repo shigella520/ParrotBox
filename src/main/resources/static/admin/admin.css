@@ -27,7 +27,7 @@ h2 { margin: 0 0 8px; font-size: 20px; }
 
 .header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: rgba(248, 247, 243, 0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; }
-.brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 6px rgba(10, 132, 255, 0.12); }
+.brand-icon { width: 28px; height: 28px; flex: 0 0 auto; filter: drop-shadow(0 4px 8px rgba(10, 132, 255, 0.14)); }
 .tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: none; }
 .tab { flex: 0 0 auto; border: 0; background: transparent; padding: 8px 12px; border-radius: 999px; font: inherit; color: var(--muted); cursor: pointer; }
 .tab[aria-selected="true"] { background: #111; color: #fff; }

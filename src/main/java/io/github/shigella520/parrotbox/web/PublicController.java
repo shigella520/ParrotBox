@@ -50,7 +50,7 @@ public class PublicController {
         String origin = origin(urls.base());
         this.contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; "
                 + "img-src 'self' data: " + origin + "; media-src 'self' " + origin + "; connect-src 'self'; "
-                + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+                + "manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
     }
 
     @GetMapping("/p/{token}")

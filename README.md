@@ -1,4 +1,8 @@
-# ParrotBox
+<p align="center">
+  <img src="assets/brand/parrotbox-icon.png" width="128" alt="ParrotBox 图标" />
+</p>
+
+<h1 align="center">ParrotBox</h1>
 
 Turn text into shareable pages with AI images and narration, exposed via MCP and HTTP.
 

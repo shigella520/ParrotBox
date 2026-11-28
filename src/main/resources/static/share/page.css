@@ -45,13 +45,13 @@ body.image-viewer-open { overflow: hidden; }
     box-shadow: var(--shadow-soft);
     backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
 }
-.brand-mark { display: inline-flex; align-items: center; gap: 14px; font-weight: 600; letter-spacing: -0.02em; }
+.brand-mark { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; letter-spacing: -0.02em; }
 .brand-text {
     font-size: 24px; line-height: 1;
     background: linear-gradient(125deg, rgba(24, 24, 24, 0.98) 0%, rgba(24, 24, 24, 0.72) 28%, rgba(10, 132, 255, 0.76) 68%, rgba(249, 115, 22, 0.72) 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.brand-dot { width: 10px; height: 10px; border-radius: 999px; background: linear-gradient(135deg, var(--accent), #7c97ff); box-shadow: 0 0 0 8px rgba(10, 132, 255, 0.1); }
+.brand-icon { width: 32px; height: 32px; flex: 0 0 auto; object-fit: contain; filter: drop-shadow(0 6px 12px rgba(10, 132, 255, 0.12)); }
 .icon-link {
     display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 999px;
     background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(27, 28, 30, 0.06); color: var(--text);
@@ -187,7 +187,7 @@ body.image-viewer-open { overflow: hidden; }
     .page-shell { padding: 12px 10px 32px; }
     .topbar { padding: 8px 8px 8px 14px; border-radius: 18px; margin-bottom: 14px; }
     .brand-mark { gap: 10px; }
-    .brand-dot { width: 7px; height: 7px; box-shadow: 0 0 0 6px rgba(10, 132, 255, 0.1); }
+    .brand-icon { width: 29px; height: 29px; }
     .brand-text { font-size: 18px; }
     .icon-link { width: 36px; height: 36px; }
     .icon-link svg { width: 17px; height: 17px; }
