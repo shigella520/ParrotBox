@@ -38,7 +38,7 @@ body.image-viewer-open { overflow: hidden; }
 .backdrop-glow-right { top: 120px; right: -140px; background: rgba(76, 138, 255, 0.44); }
 
 .topbar {
-    position: sticky; top: 14px; z-index: 20;
+    position: relative; z-index: 20;
     display: flex; justify-content: space-between; align-items: center; gap: 16px;
     padding: 12px 14px 12px 20px; margin-bottom: 24px;
     background: rgba(255, 255, 255, 0.62); border: 1px solid rgba(255, 255, 255, 0.72); border-radius: 999px;
