@@ -85,7 +85,10 @@ ADMIN_PASSWORD=change-me ./mvnw spring-boot:run
 
 ### 部署
 
-镜像：`ghcr.io/shigella520/parrotbox:dev`，在 `dev` 分支手动触发 `Publish Dev Image` 工作流发布（与 LinkPeek 相同）。`deploy/compose.yaml` 是 NAS（Dockge）上的栈文件，真实值放在栈的 `.env` 里，参考 `deploy/.env.example`。容器以 UID 1000 运行，`data/` 目录需要它可写。
+镜像发布与 BubblePilot、MindTrain 相同：
+
+- `CI`：推送到 `main`、`dev` 和 PR 时自动运行测试并构建镜像（不推送）；推送 `v*.*.*` 标签时把 `ghcr.io/shigella520/parrotbox:<版本号>` 和 `:latest` 推到 GHCR。
+- `Publish Dev Image`：只能在 `dev` 分支手动触发（`gh workflow run publish-dev-image.yml --ref dev`），测试通过后推送 `:dev` 和 `:sha-<提交>`。NAS 上的 `parrotbox-dev` 用的是 `:dev`。`deploy/compose.yaml` 是 NAS（Dockge）上的栈文件，真实值放在栈的 `.env` 里，参考 `deploy/.env.example`。容器以 UID 1000 运行，`data/` 目录需要它可写。
 
 ### 接入 BubblePilot
 
