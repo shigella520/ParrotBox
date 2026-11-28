@@ -11,16 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class HomeRendererTest {
     @Test
-    void axisUsesCleanStepsAndAtMostFourIntervals() {
-        assertThat(HomeRenderer.axis(0)).containsExactly(1, 1);
-        assertThat(HomeRenderer.axis(3)).containsExactly(3, 3);
-        assertThat(HomeRenderer.axis(7)).containsExactly(8, 4);
-        assertThat(HomeRenderer.axis(9)).containsExactly(10, 2);
-        assertThat(HomeRenderer.axis(37)).containsExactly(40, 4);
-        assertThat(HomeRenderer.axis(41)).containsExactly(60, 3);
-    }
-
-    @Test
     void compactNumbersUseWanAboveTenThousand() {
         assertThat(HomeRenderer.compact(0)).isEqualTo("0");
         assertThat(HomeRenderer.compact(1284)).isEqualTo("1,284");
@@ -30,7 +20,7 @@ class HomeRendererTest {
     }
 
     @Test
-    void chartHasOneFocusableColumnPerDayAndATableView() {
+    void trendHasOneFocusableColumnPerDayPrintsTotalsAndKeepsATable() {
         List<StatsService.DayCount> days = new ArrayList<>();
         LocalDate first = LocalDate.of(2026, 10, 30);
         for (int i = 0; i < 30; i++) {
@@ -38,10 +28,20 @@ class HomeRendererTest {
         }
         String html = HomeRenderer.chart(days);
         assertThat(html.split("class=\"chart-col", -1)).hasSize(31);
-        // Zero days draw no bar; the tallest bar reaches the axis top (4 → 100%).
+        // Zero days draw no bar; bars scale to the busiest day.
         assertThat(html.split("class=\"chart-bar ", -1)).hasSize(3);
         assertThat(html).contains("chart-bar h100").contains("chart-bar h50");
+        assertThat(html).contains("共 6 个 · 单日最多 4 个");
         assertThat(html).contains("aria-label=\"今天新建 4 个\"").contains("aria-label=\"11月9日新建 2 个\"");
-        assertThat(html).contains("<details class=\"chart-table\">").contains("<td>2026-11-28</td><td>4</td>");
+        assertThat(html).contains("<table class=\"sr-only\">").contains("<td>2026-11-28</td><td>4</td>");
+    }
+
+    @Test
+    void emptyTrendSaysSo() {
+        List<StatsService.DayCount> days = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            days.add(new StatsService.DayCount(LocalDate.of(2026, 10, 30).plusDays(i), 0));
+        }
+        assertThat(HomeRenderer.chart(days)).contains("暂无新建").doesNotContain("chart-bar ");
     }
 }

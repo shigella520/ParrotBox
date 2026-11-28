@@ -19,7 +19,6 @@ import java.util.Set;
 public class HomeRenderer {
     static final String HOME_CSS_PATH = "/home/home.css";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M月d日", Locale.CHINA);
-    private static final long[] STEPS = {1, 2, 5, 10, 20, 50, 100, 200, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000};
 
     private final Template template = Template.load("templates/home.html", Set.of("tilesHtml", "chartHtml"));
     private final PageUrls urls;
@@ -43,12 +42,10 @@ public class HomeRenderer {
 
     static String tiles(StatsService.Stats stats) {
         StringBuilder html = new StringBuilder("<dl class=\"stat-tiles\">");
-        tile(html, "累计分享页", stats.pages());
-        tile(html, "近 7 天新增", stats.lastSevenDays());
-        tile(html, "生成的封面", stats.covers());
-        tile(html, "生成的朗读", stats.narrations());
-        tile(html, "累计访问", stats.views());
-        tile(html, "接入的应用", stats.clients());
+        tile(html, "分享页", stats.pages());
+        tile(html, "封面", stats.covers());
+        tile(html, "朗读", stats.narrations());
+        tile(html, "访问", stats.views());
         return html.append("</dl>").toString();
     }
 
@@ -73,70 +70,44 @@ public class HomeRenderer {
         return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
     }
 
-    /** Axis top and number of intervals (at most 4) on clean steps of 1, 2 or 5 × 10^n. */
-    static long[] axis(long max) {
-        for (long step : STEPS) {
-            long intervals = Math.max(1, (max + step - 1) / step);
-            if (intervals <= 4) {
-                return new long[]{step * intervals, intervals};
-            }
-        }
-        long step = STEPS[STEPS.length - 1];
-        return new long[]{step * 4, 4};
-    }
-
+    /**
+     * A compact 30-day trend: bars scaled to the busiest day, no axis. The total and peak are printed, each bar
+     * carries its value on hover/focus, and a visually hidden table keeps every value readable without hovering.
+     */
     static String chart(List<StatsService.DayCount> days) {
         long max = days.stream().mapToLong(StatsService.DayCount::count).max().orElse(0);
-        long[] axis = axis(max);
-        long top = axis[0];
-        int intervals = (int) axis[1];
-        long step = top / intervals;
-
-        StringBuilder html = new StringBuilder();
-        html.append("<div class=\"chart\">");
-        html.append("<div class=\"chart-y rows-").append(intervals).append("\" aria-hidden=\"true\">");
-        for (int i = intervals; i >= 1; i--) {
-            html.append("<span>").append(compact(step * i)).append("</span>");
-        }
-        html.append("<span class=\"chart-y-zero\">0</span></div>");
-
-        html.append("<div class=\"chart-plot rows-").append(intervals).append("\">");
-        html.append("<div class=\"chart-grid\" aria-hidden=\"true\">");
-        for (int i = 0; i < intervals; i++) {
-            html.append("<span></span>");
-        }
-        html.append("</div><ol class=\"chart-bars\" aria-label=\"最近 30 天每天新建的分享页\">");
+        long total = days.stream().mapToLong(StatsService.DayCount::count).sum();
         int size = days.size();
+
+        StringBuilder html = new StringBuilder("<div class=\"trend\">");
+        html.append("<div class=\"trend-head\"><span class=\"trend-title\">最近 30 天新建</span><span class=\"trend-sum\">")
+                .append(total == 0 ? "暂无新建" : "共 " + compact(total) + " 个 · 单日最多 " + compact(max) + " 个")
+                .append("</span></div>");
+        html.append("<ol class=\"trend-bars\" aria-label=\"最近 30 天每天新建的分享页\">");
         for (int i = 0; i < size; i++) {
             StatsService.DayCount day = days.get(i);
-            String label = (i == size - 1 ? "今天" : DAY.format(day.day()));
+            String label = i == size - 1 ? "今天" : DAY.format(day.day());
             String edge = i < 4 ? " edge-start" : (i >= size - 4 ? " edge-end" : "");
             html.append("<li class=\"chart-col").append(edge).append("\" tabindex=\"0\" aria-label=\"")
                     .append(MarkdownRenderer.escape(label + "新建 " + day.count() + " 个")).append("\">");
             if (day.count() > 0) {
-                int percent = (int) Math.max(1, Math.round(day.count() * 100.0 / top));
+                int percent = (int) Math.max(4, Math.round(day.count() * 100.0 / max));
                 html.append("<span class=\"chart-bar h").append(percent).append("\"></span>");
             }
             html.append("<span class=\"chart-tip\" aria-hidden=\"true\"><strong>").append(day.count())
                     .append(" 个</strong>").append(MarkdownRenderer.escape(label)).append("</span></li>");
         }
-        html.append("</ol></div>");
+        html.append("</ol><div class=\"trend-x\" aria-hidden=\"true\"><span>")
+                .append(MarkdownRenderer.escape(DAY.format(days.get(0).day()))).append("</span><span>今天</span></div>");
 
-        html.append("<div class=\"chart-x\" aria-hidden=\"true\"><span>")
-                .append(MarkdownRenderer.escape(DAY.format(days.get(0).day())))
-                .append("</span><span>").append(MarkdownRenderer.escape(DAY.format(days.get(size / 2).day())))
-                .append("</span><span>今天</span></div>");
-        html.append("</div>");
-
-        html.append("<details class=\"chart-table\"><summary>查看每日数据</summary><table><thead><tr><th scope=\"col\">日期</th>")
+        html.append("<table class=\"sr-only\"><caption>最近 30 天每天新建的分享页</caption><thead><tr><th scope=\"col\">日期</th>")
                 .append("<th scope=\"col\">新建分享页</th></tr></thead><tbody>");
         for (int i = size - 1; i >= 0; i--) {
             StatsService.DayCount day = days.get(i);
             html.append("<tr><td>").append(MarkdownRenderer.escape(isoDay(day.day()))).append("</td><td>")
                     .append(day.count()).append("</td></tr>");
         }
-        html.append("</tbody></table></details>");
-        return html.toString();
+        return html.append("</tbody></table></div>").toString();
     }
 
     private static String isoDay(LocalDate day) {

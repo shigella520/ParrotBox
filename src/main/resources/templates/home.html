@@ -38,76 +38,24 @@
             </a>
         </header>
 
-        <section class="hero home-hero">
-            <div class="home-hero-visual">
-                <img src="/icon-512.png" alt="ParrotBox 图标" width="512" height="512">
-            </div>
-            <div class="hero-copy home-hero-copy">
+        <main class="home-card">
+            <img class="home-icon" src="/icon-512.png" alt="" width="512" height="512">
+            <div class="home-copy">
                 <p class="eyebrow">AI 分享页生成服务</p>
                 <h1>把一段文字，变成带封面和朗读的分享页</h1>
-                <p class="description">周报、群聊总结、读书笔记……交给 ParrotBox，它会自动配一张封面图、生成整篇朗读，返回一个链接。发到聊天里，就是一张带封面的预览卡片。</p>
+                <p class="home-desc">交给 ParrotBox 一段 Markdown，自动配封面、生成朗读，返回一个链接。通过 MCP 和 HTTP 接口调用。</p>
                 <div class="home-actions">
-                    <a class="home-button primary" href="https://github.com/shigella520/ParrotBox" target="_blank" rel="noopener noreferrer">在 GitHub 查看</a>
-                    <a class="home-button" href="https://github.com/shigella520/ParrotBox#5-分钟开始使用" target="_blank" rel="noopener noreferrer">5 分钟开始使用</a>
+                    <a class="home-button" href="https://github.com/shigella520/ParrotBox" target="_blank" rel="noopener noreferrer">在 GitHub 查看</a>
+                    <a class="home-link" href="https://github.com/shigella520/ParrotBox#5-分钟开始使用" target="_blank" rel="noopener noreferrer">快速开始 →</a>
                 </div>
             </div>
-        </section>
-
-        <section class="content-card home-section" aria-labelledby="stats-title">
-            <div class="section-head">
-                <h2 id="stats-title">运行数据</h2>
-                <p class="section-note">只统计汇总数字，不包含任何页面内容；每分钟更新。</p>
-            </div>
-            {{{tilesHtml}}}
-            <div class="chart-block">
-                <h3 class="chart-title">最近 30 天每天新建的分享页</h3>
+            <section class="home-stats" aria-label="运行数据">
+                {{{tilesHtml}}}
                 {{{chartHtml}}}
-            </div>
-        </section>
+            </section>
+        </main>
 
-        <section class="home-features" aria-label="功能">
-            <article class="content-card feature">
-                <span class="feature-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4.5 17 5-5 3.5 3.5 2.5-2.5 4 4"/></svg>
-                </span>
-                <h3>自动配封面</h3>
-                <p>按标题和正文生成一张 1200×630 的封面图，聊天里的链接预览就是它。风格可以统一设置，也可以单篇指定。</p>
-            </article>
-            <article class="content-card feature">
-                <span class="feature-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>
-                </span>
-                <h3>整篇朗读</h3>
-                <p>标题、副标题和正文合成一段音频，页面上可以拖动进度、记住上次听到的位置；没有音频时还能用浏览器朗读。</p>
-            </article>
-            <article class="content-card feature">
-                <span class="feature-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M8 7 3 12l5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>
-                </span>
-                <h3>MCP 和 HTTP 接口</h3>
-                <p>AI 应用通过 MCP 工具直接调用，其他程序用 HTTP 接口。生成在后台进行，创建后立刻拿到链接。</p>
-            </article>
-            <article class="content-card feature">
-                <span class="feature-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-                </span>
-                <h3>可管可撤</h3>
-                <p>每个调用方一个密钥，只能管理自己的页面。页面可以撤下、重新生成、设置有效期，不会被搜索引擎收录。</p>
-            </article>
-        </section>
-
-        <section class="content-card home-section" aria-labelledby="steps-title">
-            <div class="section-head">
-                <h2 id="steps-title">怎么用</h2>
-            </div>
-            <ol class="home-steps">
-                <li><strong>提交文字</strong><span>调用 MCP 工具 <code>create_share_page</code> 或 HTTP 接口，传入标题和 Markdown 正文。</span></li>
-                <li><strong>拿到链接</strong><span>立刻返回分享链接；封面和朗读在后台生成，也可以等它们完成再返回。</span></li>
-                <li><strong>发出去</strong><span>把链接发到群里，大家打开就能看、能听；生成完成后页面会自动补上封面和音频。</span></li>
-            </ol>
-        </section>
-
-        <footer class="footer">ParrotBox · <a href="https://github.com/shigella520/ParrotBox" target="_blank" rel="noopener noreferrer">GitHub</a> · MIT License</footer>
+        <footer class="home-footer">只统计汇总数字，不包含任何页面内容 · MIT License</footer>
     </div>
 </body>
 </html>
