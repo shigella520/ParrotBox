@@ -47,8 +47,6 @@ public class StatsService {
         Map<String, Object> totals = jdbc.queryForMap("""
                 SELECT COUNT(*) AS pages,
                        COALESCE(SUM(CASE WHEN status = 'ACTIVE' AND (expires_at IS NULL OR expires_at > ?) THEN 1 ELSE 0 END), 0) AS active,
-                       COALESCE(SUM(CASE WHEN cover_key IS NOT NULL THEN 1 ELSE 0 END), 0) AS covers,
-                       COALESCE(SUM(CASE WHEN audio_key IS NOT NULL THEN 1 ELSE 0 END), 0) AS narrations,
                        COALESCE(SUM(view_count), 0) AS views
                 FROM page
                 """, now);
@@ -71,8 +69,6 @@ public class StatsService {
         return new Stats(
                 number(totals.get("pages")),
                 number(totals.get("active")),
-                number(totals.get("covers")),
-                number(totals.get("narrations")),
                 number(totals.get("views")),
                 clients == null ? 0 : clients,
                 lastWeek,
@@ -88,7 +84,7 @@ public class StatsService {
     public record DayCount(LocalDate day, long count) {
     }
 
-    public record Stats(long pages, long activePages, long covers, long narrations, long views, long clients,
+    public record Stats(long pages, long activePages, long views, long clients,
                         long lastSevenDays, List<DayCount> days, long computedAt) {
     }
 }

@@ -43,9 +43,9 @@ public class HomeRenderer {
     static String tiles(StatsService.Stats stats) {
         StringBuilder html = new StringBuilder("<dl class=\"stat-tiles\">");
         tile(html, "分享页", stats.pages());
-        tile(html, "封面", stats.covers());
-        tile(html, "朗读", stats.narrations());
-        tile(html, "访问", stats.views());
+        tile(html, "7 天新增", stats.lastSevenDays());
+        tile(html, "累计访问", stats.views());
+        tile(html, "接入应用", stats.clients());
         return html.append("</dl>").toString();
     }
 
