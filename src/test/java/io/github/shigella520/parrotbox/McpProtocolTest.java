@@ -63,6 +63,41 @@ class McpProtocolTest {
     }
 
     @Test
+    void serverVersionMatchesTheBubblePilotPluginPackage() throws Exception {
+        JsonNode plugin = TestClient.MAPPER.readTree(java.nio.file.Path.of("bubblepilot-plugin", "plugin.json").toFile());
+        JsonNode init = rpc(1, "initialize", Map.of("protocolVersion", "2025-06-18"));
+        assertThat(init.path("result").path("serverInfo").path("version").asText())
+                .isEqualTo(plugin.path("version").asText())
+                .isEqualTo("0.2.0");
+    }
+
+    @Test
+    void toolsDeclareReadOnlyAndChatOrderingForBubblePilot() throws Exception {
+        JsonNode tools = rpc(2, "tools/list", Map.of()).path("result").path("tools");
+        Map<String, JsonNode> byName = new java.util.HashMap<>();
+        tools.forEach(tool -> byName.put(tool.path("name").asText(), tool));
+
+        for (String name : List.of("revoke_share_page", "regenerate_share_page")) {
+            JsonNode tool = byName.get(name);
+            assertThat(tool.path("_meta").path("bubblepilot/ordering").asText()).as(name).isEqualTo("chat");
+            assertThat(tool.has("annotations")).as(name).isFalse();
+        }
+        for (String name : List.of("get_share_page", "list_share_pages")) {
+            JsonNode tool = byName.get(name);
+            assertThat(tool.path("annotations").path("readOnlyHint").isBoolean()).as(name).isTrue();
+            assertThat(tool.path("annotations").path("readOnlyHint").asBoolean()).as(name).isTrue();
+            assertThat(tool.has("_meta")).as(name).isFalse();
+        }
+        // Creating always makes a new, independent page: no ordering, not read-only.
+        JsonNode create = byName.get("create_share_page");
+        assertThat(create.has("_meta")).isFalse();
+        assertThat(create.has("annotations")).isFalse();
+        // The markers sit at the top level of the tool object, beside name, description and inputSchema.
+        assertThat(byName.get("revoke_share_page").path("inputSchema").has("_meta")).isFalse();
+        assertThat(byName.get("get_share_page").path("inputSchema").has("annotations")).isFalse();
+    }
+
+    @Test
     void toolsCreateFindAndRevokePages() throws Exception {
         JsonNode created = call("create_share_page", Map.of("title", "MCP 页", "markdown", "正文"));
         assertThat(created.path("isError").asBoolean()).isFalse();

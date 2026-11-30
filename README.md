@@ -104,6 +104,8 @@ curl -s http://localhost:8080/api/v1/pages \
 3. 连接填写 ParrotBox 的 `/mcp` 地址，认证选 Bearer、填入密钥。ParrotBox 在局域网时打开“允许内网地址”；想让模型等封面生成完再发链接，把调用超时调到 180 秒。
 4. 批准工具，在工作流的 AI 节点里勾选这个插件并发布。
 
+工具定义里带有 BubblePilot 的排序标记：`revoke_share_page`、`regenerate_share_page` 声明了 `_meta["bubblepilot/ordering"] = "chat"`，会等同一聊天里更早的请求结束后才执行；`get_share_page`、`list_share_pages` 带 MCP 标准的 `readOnlyHint`，可以并行。从插件 0.1.0 升级到 0.2.0 后，这两个改动类工具会在 BubblePilot 下次同步时进入“待复核”，管理员批准后生效。
+
 其他支持 Streamable HTTP 的 MCP 客户端也可以用同样的地址和密钥接入。
 
 ## 接口

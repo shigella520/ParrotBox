@@ -13,7 +13,7 @@
 
     <groupId>io.github.shigella520</groupId>
     <artifactId>parrotbox</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.2.0-SNAPSHOT</version>
 
     <name>ParrotBox</name>
     <description>Turn text into shareable pages with AI images and narration, exposed via MCP and HTTP.</description>

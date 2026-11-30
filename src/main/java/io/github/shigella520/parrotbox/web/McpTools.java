@@ -42,8 +42,8 @@ final class McpTools {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("id", string("页面 id，或完整的分享链接。", 300));
         properties.put("wait_seconds", integer("可选。最多等待生成完成的秒数，默认 0。必须小于本次工具调用的超时时间。", 0, PageService.MAX_WAIT_SECONDS));
-        return tool("get_share_page", "查询分享页的状态，包括封面和朗读是否生成完成。可设置 wait_seconds 等待生成完成。",
-                properties, List.of("id"));
+        return readOnly(tool("get_share_page", "查询分享页的状态，包括封面和朗读是否生成完成。可设置 wait_seconds 等待生成完成。",
+                properties, List.of("id")));
     }
 
     private static Map<String, Object> list() {
@@ -54,7 +54,7 @@ final class McpTools {
         status.put("description", "可选。按状态筛选。");
         properties.put("status", status);
         properties.put("limit", integer("可选。返回条数，默认 10。", 1, 50));
-        return tool("list_share_pages", "列出由当前调用方创建的分享页，按创建时间倒序。", properties, List.of());
+        return readOnly(tool("list_share_pages", "列出由当前调用方创建的分享页，按创建时间倒序。", properties, List.of()));
     }
 
     private static Map<String, Object> regenerate() {
@@ -62,16 +62,16 @@ final class McpTools {
         properties.put("id", string("页面 id，或完整的分享链接。", 300));
         properties.put("cover", bool("是否重新生成封面，默认 true。"));
         properties.put("narration", bool("是否重新生成朗读，默认 true。"));
-        return tool("regenerate_share_page",
+        return orderedInChat(tool("regenerate_share_page",
                 "重新生成分享页的封面和/或朗读（每次都会调用计费接口）。链接不变；新的生成完成前继续显示旧的。只在用户明确要求重做时使用。",
-                properties, List.of("id"));
+                properties, List.of("id")));
     }
 
     private static Map<String, Object> revoke() {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("id", string("页面 id，或完整的分享链接。", 300));
-        return tool("revoke_share_page", "撤下分享页：链接立即失效，打开会显示页面不存在。只在用户明确要求撤下时使用。",
-                properties, List.of("id"));
+        return orderedInChat(tool("revoke_share_page", "撤下分享页：链接立即失效，打开会显示页面不存在。只在用户明确要求撤下时使用。",
+                properties, List.of("id")));
     }
 
     private static Map<String, Object> tool(String name, String description, Map<String, Object> properties,
@@ -87,6 +87,21 @@ final class McpTools {
         tool.put("name", name);
         tool.put("description", description);
         tool.put("inputSchema", schema);
+        return tool;
+    }
+
+    /** MCP standard annotation: the tool only reads state, so callers may run it in parallel. */
+    private static Map<String, Object> readOnly(Map<String, Object> tool) {
+        tool.put("annotations", Map.of("readOnlyHint", true));
+        return tool;
+    }
+
+    /**
+     * BubblePilot ordering: the tool changes an existing page, so it waits until earlier requests in the same
+     * chat have finished. create_share_page needs neither marker because it only ever creates a new page.
+     */
+    private static Map<String, Object> orderedInChat(Map<String, Object> tool) {
+        tool.put("_meta", Map.of("bubblepilot/ordering", "chat"));
         return tool;
     }
 

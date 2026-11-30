@@ -36,7 +36,8 @@ import java.util.Set;
 public class McpController {
     private static final Logger log = LoggerFactory.getLogger(McpController.class);
     static final List<String> PROTOCOL_VERSIONS = List.of("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05");
-    private static final String SERVER_VERSION = "0.1.0";
+    /** Keep equal to bubblepilot-plugin/plugin.json; McpProtocolTest checks it. */
+    static final String SERVER_VERSION = "0.2.0";
 
     private final ClientAuth auth;
     private final PageService pages;
