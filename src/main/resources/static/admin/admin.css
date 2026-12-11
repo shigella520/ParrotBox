@@ -82,7 +82,7 @@ textarea { resize: vertical; line-height: 1.5; font-family: "SF Mono", Menlo, Co
 .dialog-body { padding: 18px 20px 20px; display: grid; gap: 14px; }
 .dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .dialog-head h2 { margin: 6px 0 0; overflow-wrap: anywhere; }
-.detail-cover { width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; border-radius: 14px; background: #eee; }
+.detail-cover { width: 100%; height: auto; border-radius: 14px; background: #eee; }
 .detail-grid { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; font-size: 14px; }
 .detail-grid dt { color: var(--muted); }
 .detail-grid dd { margin: 0; overflow-wrap: anywhere; }

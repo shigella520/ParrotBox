@@ -341,6 +341,10 @@ function fill(name, values) {
             input.checked = Boolean(value);
         } else if (input.type !== "password") {
             input.value = value === null || value === undefined ? "" : String(value);
+            // A saved value that is no longer offered (e.g. size "auto") falls back to the first option.
+            if (input.tagName === "SELECT" && input.selectedIndex < 0) {
+                input.selectedIndex = 0;
+            }
         }
     });
     const keyInput = $("[data-key-input]", form);

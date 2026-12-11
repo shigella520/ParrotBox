@@ -17,7 +17,9 @@ public record ImageSettings(
         String promptTemplate,
         int requestTimeoutSeconds
 ) {
+    /** "auto" is still accepted from older saved settings and is sent as the landscape default. */
     public static final Set<String> SIZES = Set.of("auto", "1024x1024", "1536x1024", "1024x1536");
+    public static final String DEFAULT_SIZE = "1536x1024";
     public static final String DEFAULT_ENDPOINT = "/v1/images/generations";
     public static final String DEFAULT_STYLE = "现代杂志封面风格的插画，构图简洁、主体明确，色彩明快但不刺眼，有质感，适合作为文章题图。";
     public static final String DEFAULT_TEMPLATE = """
@@ -36,23 +38,26 @@ public record ImageSettings(
             {{style}}
 
             画面要求：
-            - 横版构图，主体居中，四周留有余量，裁成 1200×630 后仍然完整。
+            - 横版 3:2 构图，画面完整呈现，主体和重要元素不要紧贴边缘。
             - 用画面表现内容的主题和氛围，不要做成 UI 截图或信息图。
             - 不要包含文字、小字、错误文字、二维码或水印。
             - 不要出现真实人物的肖像或个人信息。
             """.strip();
 
     public static ImageSettings defaults() {
-        return new ImageSettings(false, "", DEFAULT_ENDPOINT, "", "", "1536x1024", "auto", "png",
+        return new ImageSettings(false, "", DEFAULT_ENDPOINT, "", "", DEFAULT_SIZE, "auto", "jpg",
                 DEFAULT_STYLE, DEFAULT_TEMPLATE, 300);
     }
 
     public ImageSettings normalized(ImageSettings previous) {
-        String size = Text.orDefault(imageSize, "1536x1024").toLowerCase(Locale.ROOT);
+        String size = Text.orDefault(imageSize, DEFAULT_SIZE).toLowerCase(Locale.ROOT);
         if (!SIZES.contains(size)) {
-            throw new IllegalArgumentException("Image size must be one of auto, 1024x1024, 1536x1024, 1024x1536.");
+            throw new IllegalArgumentException("Image size must be one of 1536x1024, 1024x1024, 1024x1536.");
         }
-        String format = Text.orDefault(outputFormat, "png").toLowerCase(Locale.ROOT);
+        if ("auto".equals(size)) {
+            size = DEFAULT_SIZE;
+        }
+        String format = Text.orDefault(outputFormat, "jpg").toLowerCase(Locale.ROOT);
         if ("jpeg".equals(format)) {
             format = "jpg";
         }
@@ -93,6 +98,12 @@ public record ImageSettings(
             return "Image provider model is not configured.";
         }
         return null;
+    }
+
+    /** Size sent to the provider; older settings saved as "auto" get the fixed landscape size. */
+    public String requestSize() {
+        String size = Text.orDefault(imageSize, DEFAULT_SIZE).toLowerCase(Locale.ROOT);
+        return "auto".equals(size) ? DEFAULT_SIZE : size;
     }
 
     public ImageSettings withApiKey(String key) {

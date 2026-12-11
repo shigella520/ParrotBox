@@ -23,6 +23,9 @@ import java.io.UncheckedIOException;
  */
 @Component
 public class DefaultCover {
+    public static final int WIDTH = 1200;
+    public static final int HEIGHT = 630;
+
     private final byte[] png;
 
     public DefaultCover() {
@@ -34,8 +37,8 @@ public class DefaultCover {
     }
 
     private static byte[] draw() {
-        int width = 1200;
-        int height = 630;
+        int width = WIDTH;
+        int height = HEIGHT;
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
         try {

@@ -100,6 +100,9 @@ class ParrotBoxFlowTest {
         String coverUrl = page.path("cover").path("url").asText();
         assertThat(html.text())
                 .contains("<meta property=\"og:image\" content=\"" + coverUrl.replace("&", "&amp;") + "\">")
+                .contains("<meta property=\"og:image:width\" content=\"1536\">")
+                .contains("<meta property=\"og:image:height\" content=\"1024\">")
+                .contains("width=\"1536\" height=\"1024\"")
                 .contains("本周群聊 &lt;b&gt;周报&lt;/b&gt;")
                 .doesNotContain("<b>周报</b>")
                 .contains("<strong>牛腩</strong>")
@@ -108,8 +111,9 @@ class ParrotBoxFlowTest {
         TestClient.Response cover = admin.get(admin.local(coverUrl));
         assertThat(cover.status()).isEqualTo(200);
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(cover.bytes()));
-        assertThat(image.getWidth()).isEqualTo(1200);
-        assertThat(image.getHeight()).isEqualTo(630);
+        // Stored at the provider's size, not cropped: iMessage previews show the full image.
+        assertThat(image.getWidth()).isEqualTo(1536);
+        assertThat(image.getHeight()).isEqualTo(1024);
 
         // Range requests are needed for seeking and for Safari audio playback.
         TestClient.Response partial = admin.get(admin.local(page.path("narration").path("url").asText()), Map.of("Range", "bytes=0-3"));

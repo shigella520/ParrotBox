@@ -11,8 +11,7 @@
     <meta property="og:title" content="{{title}}">
     <meta property="og:description" content="{{description}}">
     <meta property="og:image" content="{{ogImageUrl}}">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
+    {{{ogImageSize}}}
     <meta property="og:type" content="article">
     <meta property="og:url" content="{{pageUrl}}">
     {{{audioMeta}}}
@@ -46,7 +45,7 @@
         <section class="hero">
             <div class="hero-visual" data-cover-frame>
                 <button type="button" class="cover-button" data-image-open aria-label="查看封面大图" {{coverHidden}}>
-                    <img class="cover" data-cover src="{{coverUrl}}" alt="{{title}}" width="1200" height="630">
+                    <img class="cover" data-cover src="{{coverUrl}}" alt="{{title}}" width="{{coverWidth}}" height="{{coverHeight}}">
                 </button>
                 <div class="cover-placeholder" data-cover-placeholder {{placeholderHidden}}>
                     <span class="cover-placeholder-text" data-cover-placeholder-text>{{placeholderText}}</span>

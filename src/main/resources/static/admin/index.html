@@ -84,7 +84,7 @@
             <section data-panel="image" role="tabpanel" hidden>
                 <form class="card form" data-settings-form="image">
                     <h2>封面图</h2>
-                    <p class="muted">调用 OpenAI Images 兼容接口生成，统一裁成 1200×630。</p>
+                    <p class="muted">调用 OpenAI Images 兼容接口生成，按原图尺寸保存，不裁切（iMessage 预览按原比例完整显示）。</p>
                     <label class="check"><input type="checkbox" name="enabled"> 启用封面生成</label>
                     <div class="grid">
                         <label class="field"><span>接口地址</span><input name="baseUrl" placeholder="https://api.openai.com" autocomplete="off"></label>
@@ -93,15 +93,14 @@
                         <label class="field"><span>模型</span><input name="model" placeholder="gpt-image-1" autocomplete="off"></label>
                         <label class="field"><span>尺寸</span>
                             <select name="imageSize">
-                                <option value="1536x1024">1536×1024（横版）</option>
+                                <option value="1536x1024">1536×1024（横版，推荐）</option>
                                 <option value="1024x1024">1024×1024</option>
-                                <option value="1024x1536">1024×1536</option>
-                                <option value="auto">auto</option>
+                                <option value="1024x1536">1024×1536（竖版，预览卡片很高）</option>
                             </select>
                         </label>
                         <label class="field"><span>质量</span><input name="quality" placeholder="auto / low / medium / high" autocomplete="off"></label>
                         <label class="field"><span>输出格式</span>
-                            <select name="outputFormat"><option value="png">PNG</option><option value="jpg">JPG</option></select>
+                            <select name="outputFormat"><option value="jpg">JPG（推荐，体积小）</option><option value="png">PNG</option></select>
                         </label>
                         <label class="field"><span>超时（秒）</span><input name="requestTimeoutSeconds" type="number" min="10" max="1800"></label>
                     </div>

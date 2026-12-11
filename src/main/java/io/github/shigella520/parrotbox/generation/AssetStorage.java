@@ -4,11 +4,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -45,6 +49,38 @@ public class AssetStorage {
         }
         Path path = resolve(key);
         return Files.isRegularFile(path) ? Optional.of(path) : Optional.empty();
+    }
+
+    /** Width and height read from the stored image's header, or empty when the file is missing or unreadable. */
+    public Optional<int[]> imageSize(String key) {
+        Optional<Path> path;
+        try {
+            path = existing(key);
+        } catch (IllegalArgumentException exception) {
+            return Optional.empty();
+        }
+        if (path.isEmpty()) {
+            return Optional.empty();
+        }
+        try (ImageInputStream input = ImageIO.createImageInputStream(path.get().toFile())) {
+            if (input == null) {
+                return Optional.empty();
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) {
+                return Optional.empty();
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                return Optional.of(new int[]{reader.getWidth(0), reader.getHeight(0)});
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException exception) {
+            log.warn("asset_image_size_failed key={} message={}", key, exception.getMessage());
+            return Optional.empty();
+        }
     }
 
     public void delete(String key) {

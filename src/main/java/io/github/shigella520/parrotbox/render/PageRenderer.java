@@ -1,5 +1,6 @@
 package io.github.shigella520.parrotbox.render;
 
+import io.github.shigella520.parrotbox.generation.AssetStorage;
 import io.github.shigella520.parrotbox.page.PageRecord;
 import io.github.shigella520.parrotbox.page.PageUrls;
 import io.github.shigella520.parrotbox.settings.Text;
@@ -23,15 +24,19 @@ public class PageRenderer {
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy年M月d日");
     private static final int DESCRIPTION_CHARS = 120;
+    private static final int[] DEFAULT_COVER_SIZE = {DefaultCover.WIDTH, DefaultCover.HEIGHT};
+    private static final int[] GENERATED_COVER_SIZE = {1536, 1024};
 
-    private final Template page = Template.load("templates/page.html", Set.of("audioMeta", "bodyHtml", "sourceHtml"));
+    private final Template page = Template.load("templates/page.html", Set.of("audioMeta", "bodyHtml", "sourceHtml", "ogImageSize"));
     private final Template notice = Template.load("templates/notice.html", Set.of());
     private final String cssUrl = versioned(CSS_PATH);
     private final String jsUrl = versioned(JS_PATH);
     private final PageUrls urls;
+    private final AssetStorage storage;
 
-    public PageRenderer(PageUrls urls) {
+    public PageRenderer(PageUrls urls, AssetStorage storage) {
         this.urls = urls;
+        this.storage = storage;
     }
 
     public String render(PageRecord record) {
@@ -47,6 +52,11 @@ public class PageRenderer {
         values.put("subtitleHidden", Text.isBlank(record.subtitle()) ? "hidden" : "");
         values.put("pageUrl", urls.page(record));
         values.put("ogImageUrl", coverUrl == null ? urls.defaultCover() : coverUrl);
+        int[] size = coverUrl == null ? DEFAULT_COVER_SIZE : storage.imageSize(record.coverKey()).orElse(null);
+        values.put("ogImageSize", size == null ? "" : ogImageSize(size));
+        int[] shown = coverUrl == null ? DEFAULT_COVER_SIZE : (size == null ? GENERATED_COVER_SIZE : size);
+        values.put("coverWidth", String.valueOf(shown[0]));
+        values.put("coverHeight", String.valueOf(shown[1]));
         values.put("coverUrl", coverUrl == null ? (coverPending ? "" : urls.defaultCover()) : coverUrl);
         values.put("coverHidden", coverPending ? "hidden" : "");
         values.put("placeholderHidden", coverPending ? "" : "hidden");
@@ -89,6 +99,12 @@ public class PageRenderer {
                 ? label
                 : "<a href=\"" + MarkdownRenderer.escape(url) + "\" target=\"_blank\" rel=\"noopener noreferrer nofollow\">" + label + "</a>";
         return "<p class=\"eyebrow\">来源 · " + content + "</p>";
+    }
+
+    /** Real cover dimensions so link previews do not assume a fixed 1200x630 crop. */
+    private static String ogImageSize(int[] size) {
+        return "<meta property=\"og:image:width\" content=\"" + size[0] + "\">\n"
+                + "    <meta property=\"og:image:height\" content=\"" + size[1] + "\">";
     }
 
     private static String audioMeta(String audioUrl, String type) {

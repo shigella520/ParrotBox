@@ -69,11 +69,13 @@ body.image-viewer-open { overflow: hidden; }
     border: 1px solid rgba(255, 255, 255, 0.82); box-shadow: var(--shadow);
     backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
 }
-.hero-visual { position: relative; overflow: hidden; border-radius: 34px; box-shadow: var(--shadow-soft); aspect-ratio: 1200 / 630; align-self: start; background: rgba(255, 255, 255, 0.74); }
+.hero-visual { position: relative; overflow: hidden; border-radius: 34px; box-shadow: var(--shadow-soft); aspect-ratio: 3 / 2; align-self: start; background: rgba(255, 255, 255, 0.74); }
+/* Covers keep their own aspect ratio; the 3:2 frame only sizes the "generating" placeholder. */
+.hero-visual:has(> .cover-button:not([hidden])) { aspect-ratio: auto; }
 .cover-button { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; line-height: 0; cursor: zoom-in; }
 .cover-button[hidden] { display: none; }
 .cover-button:focus-visible { outline: 3px solid rgba(10, 132, 255, 0.54); outline-offset: 4px; }
-.cover { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cover { display: block; width: 100%; height: auto; }
 .cover-placeholder {
     position: absolute; inset: 0; display: grid; place-items: center;
     background:

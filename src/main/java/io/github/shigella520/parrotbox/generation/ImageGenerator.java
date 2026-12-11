@@ -8,10 +8,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -23,21 +26,22 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Base64;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * Calls an OpenAI Images compatible endpoint and normalizes the result to a 1200x630 cover.
- * Re-encoding through ImageIO also drops any metadata in the provider's file.
+ * Calls an OpenAI Images compatible endpoint and stores the result at its original size.
+ * Re-encoding through ImageIO drops any metadata in the provider's file.
  */
 @Component
 public class ImageGenerator {
-    public static final int WIDTH = 1200;
-    public static final int HEIGHT = 630;
     private static final Logger log = LoggerFactory.getLogger(ImageGenerator.class);
     private static final long MAX_IMAGE_BYTES = 20L * 1024 * 1024;
     private static final int MAX_REDIRECTS = 5;
+    private static final long MAX_PIXELS = 4096L * 4096;
+    private static final float JPEG_QUALITY = 0.9f;
 
     private final HttpClient httpClient;
     private final ObjectMapper mapper;
@@ -53,7 +57,7 @@ public class ImageGenerator {
         body.put("model", settings.model());
         body.put("prompt", prompt);
         body.put("n", 1);
-        body.put("size", settings.imageSize());
+        body.put("size", settings.requestSize());
         if (!Text.isBlank(settings.quality())) {
             body.put("quality", settings.quality());
         }
@@ -70,7 +74,7 @@ public class ImageGenerator {
             request.header("Authorization", "Bearer " + settings.apiKey());
         }
         long started = System.nanoTime();
-        log.info("image_request_start model={} size={} quality={} endpoint={}", settings.model(), settings.imageSize(),
+        log.info("image_request_start model={} size={} quality={} endpoint={}", settings.model(), settings.requestSize(),
                 settings.quality(), endpoint);
         HttpResponse<byte[]> response = Upstream.send(httpClient, request.build(), settings.requestTimeoutSeconds());
         long durationMs = (System.nanoTime() - started) / 1_000_000;
@@ -159,31 +163,56 @@ public class ImageGenerator {
         }
     }
 
+    /**
+     * Re-encodes the provider image at its original size. iMessage shows link previews at the image's own
+     * aspect ratio, so nothing is cropped or resized; re-encoding only strips the provider's metadata.
+     */
     static byte[] standardize(byte[] source, String format) throws IOException {
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(source));
         if (image == null) {
             throw new UpstreamException("Image response could not be decoded.");
         }
-        BufferedImage output = new BufferedImage(WIDTH, HEIGHT,
-                "jpg".equals(format) ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
+        int width = image.getWidth();
+        int height = image.getHeight();
+        if (width < 1 || height < 1 || (long) width * height > MAX_PIXELS) {
+            throw new UpstreamException("Image dimensions are not supported.");
+        }
+        boolean jpg = "jpg".equals(format);
+        BufferedImage output = new BufferedImage(width, height, jpg ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = output.createGraphics();
         try {
-            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-            graphics.setColor(Color.WHITE);
-            graphics.fillRect(0, 0, WIDTH, HEIGHT);
-            double scale = Math.max(WIDTH / (double) image.getWidth(), HEIGHT / (double) image.getHeight());
-            int width = (int) Math.round(image.getWidth() * scale);
-            int height = (int) Math.round(image.getHeight() * scale);
-            graphics.drawImage(image, (WIDTH - width) / 2, (HEIGHT - height) / 2, width, height, null);
+            if (jpg) {
+                graphics.setColor(Color.WHITE);
+                graphics.fillRect(0, 0, width, height);
+            }
+            graphics.drawImage(image, 0, 0, null);
         } finally {
             graphics.dispose();
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        if (!ImageIO.write(output, format, out)) {
+        if (jpg) {
+            writeJpeg(output, out);
+        } else if (!ImageIO.write(output, format, out)) {
             throw new IOException("Image output format is not supported.");
         }
         return out.toByteArray();
+    }
+
+    private static void writeJpeg(BufferedImage image, ByteArrayOutputStream out) throws IOException {
+        Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpg");
+        if (!writers.hasNext()) {
+            throw new IOException("Image output format is not supported.");
+        }
+        ImageWriter writer = writers.next();
+        ImageWriteParam param = writer.getDefaultWriteParam();
+        param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+        param.setCompressionQuality(JPEG_QUALITY);
+        try (ImageOutputStream stream = ImageIO.createImageOutputStream(out)) {
+            writer.setOutput(stream);
+            writer.write(null, new IIOImage(image, null, null), param);
+        } finally {
+            writer.dispose();
+        }
     }
 
     public record GeneratedImage(byte[] bytes, String format, long durationMs) {
