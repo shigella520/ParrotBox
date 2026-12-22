@@ -167,6 +167,8 @@ curl -s http://localhost:8080/api/v1/pages \
 | `ADMIN_PASSWORD` | 空 | 管理后台密码，为空时关闭后台 |
 | `ADMIN_COOKIE_SECURE` | `auto` | `BASE_URL` 是 https 时自动给登录 Cookie 加 Secure |
 | `WORKER_THREADS` | `3` | 同时进行的生成任务数 |
+| `MP3_ENCODER` | `lame` | 把 WAV 朗读转成 MP3 的编码器命令，Docker 镜像已内置；留空则保留 WAV |
+| `MP3_BITRATE` | `64` | 转码后的 MP3 码率（kbps，32–320） |
 | `LOG_LEVEL` | `INFO` | 日志级别 |
 
 封面和朗读的服务商（地址、Key、模型、音色等）、默认有效期都在管理后台配置，保存在数据库里；API Key 不会出现在任何接口响应里。
@@ -193,8 +195,8 @@ node --test src/test/js/*.test.mjs  # 前端脚本测试
 
 ## 已知限制
 
-- OpenAI 兼容接口和小米 MiMo 是整篇一次合成；阿里百炼单次最多 600 字，ParrotBox 会按句子拆成每段不超过 500 字，逐段合成后拼成一个 WAV 文件。超过各渠道“最多朗读字数”的部分不朗读，结果里会标记 `truncated`。
-- 阿里百炼和小米 MiMo 输出 WAV，文件比 MP3 大：两千字左右的朗读大约 10 MB。
+- OpenAI 兼容接口和小米 MiMo 是整篇一次合成；阿里百炼单次最多 600 字，ParrotBox 会按句子拆成每段不超过 500 字，逐段合成后拼成一段音频。超过各渠道“最多朗读字数”的部分不朗读，结果里会标记 `truncated`。
+- 阿里百炼和小米 MiMo 返回的是 WAV，ParrotBox 会用 `lame` 转成 64 kbps 的 MP3 再保存：一千字左右的粤语朗读约 3 分钟，WAV 约 10 MB，转码后约 1.6 MB，在 Intel N100 上转码约 2 秒。没有 `lame`（例如不用 Docker 直接运行）或转码失败时保留 WAV，朗读照常可用。
 - 生成任务不跨重启：服务重启时正在生成的封面或朗读会标为失败，可在后台重新生成。
 - 管理后台的登录状态保存在内存里，重启后需要重新登录。
 - 只生成一张封面图，正文里不插图。

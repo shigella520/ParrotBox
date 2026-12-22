@@ -46,6 +46,8 @@ class ParrotBoxFlowTest {
         registry.add("parrotbox.base-url", () -> PUBLIC_BASE);
         registry.add("parrotbox.admin-password", () -> PASSWORD);
         registry.add("parrotbox.admin-cookie-secure", () -> "false");
+        // No MP3 encoding here, so these tests also cover keeping WAV when no encoder is available.
+        registry.add("parrotbox.mp3-encoder", () -> "");
     }
 
     @AfterAll

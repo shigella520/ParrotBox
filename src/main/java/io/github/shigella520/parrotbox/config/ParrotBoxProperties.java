@@ -16,6 +16,10 @@ public class ParrotBoxProperties {
     private String adminCookieSecure = "auto";
     /** Concurrent cover/audio generation jobs. */
     private int workerThreads = 3;
+    /** MP3 encoder command (lame) used to shrink WAV narration; blank keeps WAV. */
+    private String mp3Encoder = "lame";
+    /** MP3 bitrate in kbps for encoded narration. */
+    private int mp3Bitrate = 64;
 
     public String getBaseUrl() {
         return baseUrl;
@@ -73,5 +77,21 @@ public class ParrotBoxProperties {
 
     public void setWorkerThreads(int workerThreads) {
         this.workerThreads = workerThreads;
+    }
+
+    public String getMp3Encoder() {
+        return mp3Encoder;
+    }
+
+    public void setMp3Encoder(String mp3Encoder) {
+        this.mp3Encoder = mp3Encoder;
+    }
+
+    public int getMp3Bitrate() {
+        return mp3Bitrate;
+    }
+
+    public void setMp3Bitrate(int mp3Bitrate) {
+        this.mp3Bitrate = mp3Bitrate;
     }
 }

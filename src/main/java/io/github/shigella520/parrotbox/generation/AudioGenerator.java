@@ -34,10 +34,12 @@ public class AudioGenerator {
 
     private final HttpClient httpClient;
     private final ObjectMapper mapper;
+    private final Mp3Encoder mp3;
 
-    public AudioGenerator(HttpClient httpClient, ObjectMapper mapper) {
+    public AudioGenerator(HttpClient httpClient, ObjectMapper mapper, Mp3Encoder mp3) {
         this.httpClient = httpClient;
         this.mapper = mapper;
+        this.mp3 = mp3;
     }
 
     public GeneratedAudio generate(AudioSettings settings, String text) throws IOException, InterruptedException {
@@ -52,6 +54,14 @@ public class AudioGenerator {
             throw new UpstreamException("Audio response exceeded 60 MB.");
         }
         String format = detectFormat(audio, settings.outputFormat());
+        if ("wav".equals(format)) {
+            // Keep the WAV when the encoder is missing or fails; narration still works, just larger.
+            byte[] encoded = mp3.encode(audio);
+            if (encoded != null) {
+                audio = encoded;
+                format = "mp3";
+            }
+        }
         long durationMs = (System.nanoTime() - started) / 1_000_000;
         log.info("audio_request_success provider={} durationMs={} bytes={} format={}", settings.providerType(),
                 durationMs, audio.length, format);

@@ -29,6 +29,8 @@ parrotbox:
   admin-password: ${ADMIN_PASSWORD:}
   admin-cookie-secure: ${ADMIN_COOKIE_SECURE:auto}
   worker-threads: ${WORKER_THREADS:3}
+  mp3-encoder: ${MP3_ENCODER:lame}
+  mp3-bitrate: ${MP3_BITRATE:64}
 
 logging:
   level:

@@ -10,7 +10,7 @@ RUN ./mvnw -B -q package -DskipTests
 FROM eclipse-temurin:17-jre
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl lame \
     && rm -rf /var/lib/apt/lists/* \
     && (getent group 1000 || groupadd --gid 1000 parrotbox) \
     && (getent passwd 1000 || useradd --uid 1000 --gid 1000 --no-create-home --shell /usr/sbin/nologin parrotbox) \
