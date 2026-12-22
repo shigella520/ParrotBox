@@ -8,6 +8,8 @@ import io.github.shigella520.parrotbox.generation.GenerationService;
 import io.github.shigella520.parrotbox.generation.ImageGenerator;
 import io.github.shigella520.parrotbox.page.PageRecord;
 import io.github.shigella520.parrotbox.page.PageService;
+import io.github.shigella520.parrotbox.settings.AudioChannel;
+import io.github.shigella520.parrotbox.settings.AudioChannelInput;
 import io.github.shigella520.parrotbox.settings.AudioSettings;
 import io.github.shigella520.parrotbox.settings.GeneralSettings;
 import io.github.shigella520.parrotbox.settings.ImageSettings;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -202,7 +205,7 @@ public class AdminController {
         auth.require(request);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("image", masked(settings.image(), ImageSettings::apiKey));
-        result.put("audio", masked(settings.audio(), AudioSettings::apiKey));
+        result.put("audioChannels", maskedChannels(settings.audioChannels()));
         result.put("general", settings.general());
         return result;
     }
@@ -215,12 +218,37 @@ public class AdminController {
         return masked(saved, ImageSettings::apiKey);
     }
 
-    @PutMapping("/settings/audio")
-    public Map<String, Object> saveAudio(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+    /** Replaces the narration channel list (order = priority). Blank API keys keep the stored key per channel id. */
+    @PutMapping("/settings/audio-channels")
+    public List<Map<String, Object>> saveAudioChannels(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         auth.require(request);
-        AudioSettings saved = settings.saveAudio(convert(body.get("settings"), AudioSettings.class),
-                Boolean.TRUE.equals(PageJson.bool(body, "clearApiKey")));
-        return masked(saved, AudioSettings::apiKey);
+        if (!(body.get("channels") instanceof List<?> raw)) {
+            throw new IllegalArgumentException("channels must be a list.");
+        }
+        List<AudioChannelInput> inputs = new ArrayList<>();
+        for (Object item : raw) {
+            if (!(item instanceof Map<?, ?> map)) {
+                throw new IllegalArgumentException("Each channel must be an object.");
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> channel = (Map<String, Object>) map;
+            inputs.add(new AudioChannelInput(
+                    PageJson.string(channel, "id"),
+                    PageJson.string(channel, "name"),
+                    convert(channel.get("settings"), AudioSettings.class),
+                    Boolean.TRUE.equals(PageJson.bool(channel, "clearApiKey"))));
+        }
+        return maskedChannels(settings.saveAudioChannels(inputs));
+    }
+
+    private List<Map<String, Object>> maskedChannels(List<AudioChannel> channels) {
+        return channels.stream().map(channel -> {
+            Map<String, Object> json = new LinkedHashMap<>();
+            json.put("id", channel.id());
+            json.put("name", channel.name());
+            json.put("settings", masked(channel.settings(), AudioSettings::apiKey));
+            return json;
+        }).toList();
     }
 
     @PutMapping("/settings/general")
@@ -262,7 +290,9 @@ public class AdminController {
         auth.require(request);
         long started = System.nanoTime();
         try {
-            AudioSettings form = convert(body.get("settings"), AudioSettings.class).normalized(settings.audio());
+            // An unchanged (blank) key falls back to the key stored for this channel.
+            AudioSettings form = convert(body.get("settings"), AudioSettings.class)
+                    .normalized(settings.audioChannelSettings(PageJson.string(body, "channelId")));
             AudioSettings config = new AudioSettings(true, form.providerType(), form.baseUrl(), form.endpointPath(),
                     form.apiKey(), form.model(), form.voice(), form.speed(), form.pitch(), form.style(),
                     form.outputFormat(), form.requestTimeoutSeconds(), form.maxChars());

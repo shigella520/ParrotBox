@@ -63,7 +63,7 @@ public class PageService {
         boolean wantCover = request.cover() == null || request.cover();
         boolean wantAudio = request.narration() == null || request.narration();
         String coverProblem = wantCover ? settings.image().readinessProblem() : "Not requested.";
-        String audioProblem = wantAudio ? settings.audio().readinessProblem() : "Not requested.";
+        String audioProblem = wantAudio ? settings.audioReadinessProblem() : "Not requested.";
 
         String token = newToken();
         long id = pages.insert(new PageRepository.NewPage(token, clientId, title, subtitle, markdown, sourceName,
@@ -186,7 +186,7 @@ public class PageService {
             }
         }
         if (narration) {
-            String problem = settings.audio().readinessProblem();
+            String problem = settings.audioReadinessProblem();
             if (problem != null) {
                 throw new IllegalStateException(problem);
             }

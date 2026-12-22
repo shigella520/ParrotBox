@@ -119,39 +119,58 @@
             </section>
 
             <section data-panel="audio" role="tabpanel" hidden>
-                <form class="card form" data-settings-form="audio">
-                    <h2>朗读</h2>
-                    <p class="muted">把标题、副标题和正文转成纯文本后整篇合成一段音频。</p>
-                    <label class="check"><input type="checkbox" name="enabled"> 启用朗读</label>
-                    <div class="grid">
-                        <label class="field"><span>服务类型</span>
-                            <select name="providerType">
-                                <option value="OPENAI_COMPATIBLE">OpenAI 兼容（/v1/audio/speech）</option>
-                                <option value="MIMO_TTS">小米 MiMo TTS</option>
-                            </select>
-                        </label>
-                        <label class="field"><span>接口地址</span><input name="baseUrl" autocomplete="off"></label>
-                        <label class="field"><span>接口路径</span><input name="endpointPath" autocomplete="off"></label>
-                        <label class="field"><span>API Key</span><input name="apiKey" type="password" autocomplete="new-password" data-key-input></label>
-                        <label class="field"><span>模型</span><input name="model" autocomplete="off"></label>
-                        <label class="field"><span>音色</span><input name="voice" autocomplete="off"></label>
-                        <label class="field"><span>风格 / 语气标签</span><input name="style" placeholder="例如 newscast；MiMo 填 四川话、活泼 等" autocomplete="off"></label>
-                        <label class="field"><span>语速</span><input name="speed" type="number" min="0.5" max="2.5" step="0.1"></label>
-                        <label class="field"><span>音调</span><input name="pitch" type="number" min="-50" max="50" step="1"></label>
-                        <label class="field"><span>输出格式</span>
-                            <select name="outputFormat"><option value="mp3">MP3</option><option value="wav">WAV</option></select>
-                        </label>
-                        <label class="field"><span>超时（秒）</span><input name="requestTimeoutSeconds" type="number" min="10" max="1800"></label>
-                        <label class="field"><span>最多朗读字数</span><input name="maxChars" type="number" min="100" max="50000"></label>
-                    </div>
-                    <label class="check" data-clear-key hidden><input type="checkbox" name="clearApiKey"> 清除已保存的 API Key</label>
+                <div class="card">
+                    <h2>朗读渠道</h2>
+                    <p class="muted">按从上到下的顺序，使用第一个启用的渠道；它失败时，依次改用下一个启用的渠道。每个渠道都能单独试听，试听不会保存设置。</p>
                     <div class="actions">
-                        <button class="button primary" type="submit">保存</button>
-                        <button class="button" type="button" data-test="audio">试听</button>
-                        <span class="status" data-form-status role="status"></span>
+                        <button class="button" type="button" data-channel-add>添加渠道</button>
+                        <button class="button primary" type="button" data-channel-save>保存全部渠道</button>
+                        <span class="status" data-channel-status role="status"></span>
                     </div>
-                    <audio class="test-audio" data-test-output controls hidden></audio>
-                </form>
+                </div>
+                <div class="list" data-channel-list></div>
+                <template data-channel-template>
+                    <form class="card form channel" data-channel>
+                        <div class="channel-head">
+                            <span class="badge" data-channel-rank></span>
+                            <label class="field channel-name"><span>渠道名称</span><input name="name" maxlength="40" required autocomplete="off"></label>
+                            <label class="check"><input type="checkbox" name="enabled"> 启用</label>
+                            <div class="channel-tools">
+                                <button class="button" type="button" data-move="-1" aria-label="上移">↑</button>
+                                <button class="button" type="button" data-move="1" aria-label="下移">↓</button>
+                                <button class="button danger" type="button" data-channel-remove>删除</button>
+                            </div>
+                        </div>
+                        <div class="grid">
+                            <label class="field"><span>服务类型</span>
+                                <select name="providerType">
+                                    <option value="OPENAI_COMPATIBLE">OpenAI 兼容（/v1/audio/speech）</option>
+                                    <option value="MIMO_TTS">小米 MiMo TTS</option>
+                                    <option value="DASHSCOPE_QWEN_TTS">阿里百炼 Qwen-TTS</option>
+                                </select>
+                            </label>
+                            <label class="field"><span>接口地址</span><input name="baseUrl" autocomplete="off"></label>
+                            <label class="field"><span>接口路径</span><input name="endpointPath" autocomplete="off"></label>
+                            <label class="field"><span>API Key</span><input name="apiKey" type="password" autocomplete="new-password" data-key-input></label>
+                            <label class="field"><span>模型</span><input name="model" autocomplete="off"></label>
+                            <label class="field"><span>音色</span><input name="voice" autocomplete="off"></label>
+                            <label class="field"><span>风格 / 语气标签 / 语言</span><input name="style" placeholder="微软填 newscast；MiMo 填 粤语；百炼填 Chinese" autocomplete="off"></label>
+                            <label class="field"><span>语速</span><input name="speed" type="number" min="0.5" max="2.5" step="0.1"></label>
+                            <label class="field"><span>音调</span><input name="pitch" type="number" min="-50" max="50" step="1"></label>
+                            <label class="field"><span>输出格式</span>
+                                <select name="outputFormat"><option value="mp3">MP3</option><option value="wav">WAV</option></select>
+                            </label>
+                            <label class="field"><span>超时（秒）</span><input name="requestTimeoutSeconds" type="number" min="10" max="1800"></label>
+                            <label class="field"><span>最多朗读字数</span><input name="maxChars" type="number" min="100" max="50000"></label>
+                        </div>
+                        <label class="check" data-clear-key hidden><input type="checkbox" name="clearApiKey"> 清除已保存的 API Key</label>
+                        <div class="actions">
+                            <button class="button" type="button" data-channel-test>试听</button>
+                            <span class="status" data-form-status role="status"></span>
+                        </div>
+                        <audio class="test-audio" data-test-output controls hidden></audio>
+                    </form>
+                </template>
             </section>
 
             <section data-panel="general" role="tabpanel" hidden>

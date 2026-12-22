@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 
@@ -64,6 +65,7 @@ class ParrotBoxFlowTest {
     void setUp() throws Exception {
         UPSTREAM.imageStatus = 200;
         UPSTREAM.audioStatus = 200;
+        UPSTREAM.dashscopeStatus = 200;
         UPSTREAM.imageGate = null;
         admin = new TestClient(port);
         assertThat(admin.post("/api/admin/login", Map.of("password", PASSWORD)).status()).isEqualTo(200);
@@ -243,6 +245,120 @@ class ParrotBoxFlowTest {
     }
 
     @Test
+    void dashScopeSplitsLongNarrationAndJoinsOneWav() throws Exception {
+        configureChannels(List.of(channel("qwen", "阿里百炼", dashScopeAudio(true))));
+        int before = UPSTREAM.dashscopeRequests.size();
+        String sentence = "这一句话用来测试长文本会被拆成多段再拼接起来。";
+        String markdown = sentence.repeat(60);
+        TestClient caller = newCaller("dashscope");
+        JsonNode page = caller.post("/api/v1/pages", Map.of("title", "百炼长文", "markdown", markdown,
+                "cover", false, "wait_seconds", 20)).json();
+        assertThat(page.path("narration").path("status").asText()).isEqualTo("ready");
+        assertThat(page.path("narration").path("url").asText()).contains("/audio.wav?v=");
+
+        List<JsonNode> requests = UPSTREAM.dashscopeRequests.subList(before, UPSTREAM.dashscopeRequests.size());
+        assertThat(requests.size()).isGreaterThanOrEqualTo(3);
+        int totalChars = 0;
+        for (JsonNode request : requests) {
+            String text = request.path("input").path("text").asText();
+            assertThat(text.length()).isLessThanOrEqualTo(500);
+            totalChars += text.length();
+            assertThat(request.path("model").asText()).isEqualTo("qwen3-tts-flash");
+            assertThat(request.path("input").path("voice").asText()).isEqualTo("Rocky");
+            assertThat(request.path("input").path("language_type").asText()).isEqualTo("Chinese");
+        }
+        assertThat(UPSTREAM.dashscopeAuthHeaders.subList(before, UPSTREAM.dashscopeAuthHeaders.size()))
+                .containsOnly("Bearer synthetic-dashscope-key");
+
+        byte[] wav = admin.get(admin.local(page.path("narration").path("url").asText())).bytes();
+        assertThat(new String(wav, 0, 4, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("RIFF");
+        java.nio.ByteBuffer header = java.nio.ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        // One header, data = 2 bytes per narrated character across all segments.
+        assertThat(header.getInt(40)).isEqualTo(totalChars * 2);
+        assertThat(wav.length).isEqualTo(44 + totalChars * 2);
+        assertThat(header.getInt(4)).isEqualTo(wav.length - 8);
+    }
+
+    @Test
+    void fallsBackToTheNextEnabledChannelAndReportsEveryFailure() throws Exception {
+        UPSTREAM.dashscopeStatus = 500;
+        Map<String, Object> mimo = new LinkedHashMap<>();
+        mimo.put("enabled", true);
+        mimo.put("providerType", "MIMO_TTS");
+        mimo.put("baseUrl", UPSTREAM.baseUrl());
+        mimo.put("apiKey", "synthetic-mimo-key");
+        mimo.put("voice", "苏打");
+        mimo.put("speed", 1.0);
+        mimo.put("requestTimeoutSeconds", 30);
+        mimo.put("maxChars", 8000);
+        configureChannels(List.of(channel("qwen", "阿里百炼", dashScopeAudio(true)),
+                channel("off", "停用的渠道", openAiAudio(false)),
+                channel("mimo", "小米备用", mimo)));
+        TestClient caller = newCaller("fallback");
+        JsonNode page = caller.post("/api/v1/pages", Map.of("title", "备用渠道", "markdown", "正文", "cover", false,
+                "wait_seconds", 20)).json();
+        assertThat(page.path("narration").path("status").asText()).isEqualTo("ready");
+        assertThat(page.path("narration").path("url").asText()).contains("/audio.wav?v=");
+
+        UPSTREAM.audioStatus = 500;
+        configureChannels(List.of(channel("qwen", "阿里百炼", dashScopeAudio(true)),
+                channel("main", "微软", openAiAudio(true))));
+        JsonNode failed = caller.post("/api/v1/pages", Map.of("title", "全部失败", "markdown", "正文", "cover", false,
+                "wait_seconds", 20)).json();
+        assertThat(failed.path("narration").path("status").asText()).isEqualTo("failed");
+        assertThat(failed.path("narration").path("error").asText()).contains("阿里百炼: ", "HTTP 500", "微软: ");
+    }
+
+    @Test
+    void legacySingleConfigurationBecomesTheOnlyChannel() throws Exception {
+        jdbc.update("DELETE FROM settings WHERE name = 'audio_channels'");
+        String legacy = TestClient.MAPPER.writeValueAsString(openAiAudio(true))
+                .replace("\"enabled\":true", "\"enabled\":true,\"apiKey\":\"synthetic-legacy-key\"");
+        jdbc.update("INSERT INTO settings (name, value, updated_at) VALUES ('audio', ?, 1) "
+                + "ON CONFLICT(name) DO UPDATE SET value = excluded.value", legacy);
+
+        JsonNode channels = admin.get("/api/admin/settings").json().path("audioChannels");
+        assertThat(channels.size()).isEqualTo(1);
+        assertThat(channels.get(0).path("id").asText()).isEqualTo("legacy");
+        assertThat(channels.get(0).path("name").asText()).isEqualTo("OpenAI 兼容");
+        assertThat(channels.get(0).path("settings").path("apiKeyConfigured").asBoolean()).isTrue();
+        assertThat(channels.toString()).doesNotContain("synthetic-legacy-key");
+
+        int before = UPSTREAM.audioAuthHeaders.size();
+        TestClient caller = newCaller("legacy");
+        JsonNode page = caller.post("/api/v1/pages", Map.of("title", "旧配置", "markdown", "正文", "cover", false,
+                "wait_seconds", 20)).json();
+        assertThat(page.path("narration").path("status").asText()).isEqualTo("ready");
+        assertThat(UPSTREAM.audioAuthHeaders.get(before)).isEqualTo("Bearer synthetic-legacy-key");
+    }
+
+    @Test
+    void savingKeepsEachChannelsKeyUnlessCleared() throws Exception {
+        configureChannels(List.of(channel("qwen", "阿里百炼", dashScopeAudio(true))));
+        Map<String, Object> blankKey = dashScopeAudio(true);
+        blankKey.put("apiKey", "");
+        Map<String, Object> fresh = dashScopeAudio(false);
+        fresh.put("apiKey", "");
+        configureChannels(List.of(channel("qwen", "阿里百炼", blankKey), channel(null, "新渠道", fresh)));
+        JsonNode channels = admin.get("/api/admin/settings").json().path("audioChannels");
+        assertThat(channels.get(0).path("settings").path("apiKeyConfigured").asBoolean()).isTrue();
+        assertThat(channels.get(1).path("id").asText()).startsWith("ch-");
+        assertThat(channels.get(1).path("settings").path("apiKeyConfigured").asBoolean()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT value FROM settings WHERE name = 'audio_channels'", String.class))
+                .contains("synthetic-dashscope-key");
+
+        Map<String, Object> cleared = channel("qwen", "阿里百炼", blankKey);
+        cleared.put("clearApiKey", true);
+        configureChannels(List.of(cleared));
+        assertThat(admin.get("/api/admin/settings").json().path("audioChannels").get(0)
+                .path("settings").path("apiKeyConfigured").asBoolean()).isFalse();
+
+        TestClient.Response duplicate = admin.put("/api/admin/settings/audio-channels", Map.of("channels",
+                List.of(channel("same", "一", dashScopeAudio(false)), channel("same", "二", dashScopeAudio(false)))));
+        assertThat(duplicate.status()).isEqualTo(400);
+    }
+
+    @Test
     void rejectsInvalidInput() throws Exception {
         TestClient caller = newCaller("invalid");
         TestClient.Response missing = caller.post("/api/v1/pages", Map.of("markdown", "正文"));
@@ -292,7 +408,33 @@ class ParrotBoxFlowTest {
         if (image) {
             assertThat(admin.put("/api/admin/settings/image", Map.of("settings", imageSettings())).status()).isEqualTo(200);
         }
-        assertThat(admin.put("/api/admin/settings/audio", Map.of("settings", audio)).status()).isEqualTo(200);
+        configureChannels(List.of(channel("main", "主渠道", audio)));
+    }
+
+    private void configureChannels(List<Map<String, Object>> channels) throws Exception {
+        TestClient.Response saved = admin.put("/api/admin/settings/audio-channels", Map.of("channels", channels));
+        assertThat(saved.status()).as(saved.text()).isEqualTo(200);
+    }
+
+    private static Map<String, Object> channel(String id, String name, Map<String, Object> settings) {
+        Map<String, Object> channel = new LinkedHashMap<>();
+        channel.put("id", id);
+        channel.put("name", name);
+        channel.put("settings", settings);
+        return channel;
+    }
+
+    private static Map<String, Object> dashScopeAudio(boolean enabled) {
+        Map<String, Object> audio = new LinkedHashMap<>();
+        audio.put("enabled", enabled);
+        audio.put("providerType", "DASHSCOPE_QWEN_TTS");
+        audio.put("baseUrl", UPSTREAM.baseUrl());
+        audio.put("apiKey", "synthetic-dashscope-key");
+        audio.put("voice", "Rocky");
+        audio.put("speed", 1.0);
+        audio.put("requestTimeoutSeconds", 30);
+        audio.put("maxChars", 8000);
+        return audio;
     }
 
     private static Map<String, Object> imageSettings() {

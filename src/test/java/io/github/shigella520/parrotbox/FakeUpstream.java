@@ -31,6 +31,9 @@ final class FakeUpstream implements AutoCloseable {
     final List<String> audioAuthHeaders = new CopyOnWriteArrayList<>();
     volatile int imageStatus = 200;
     volatile int audioStatus = 200;
+    volatile int dashscopeStatus = 200;
+    final List<JsonNode> dashscopeRequests = new CopyOnWriteArrayList<>();
+    final List<String> dashscopeAuthHeaders = new CopyOnWriteArrayList<>();
     /** When set, image requests block until it is counted down. */
     volatile CountDownLatch imageGate;
 
@@ -39,6 +42,7 @@ final class FakeUpstream implements AutoCloseable {
         server.createContext("/v1/images/generations", this::image);
         server.createContext("/v1/audio/speech", this::speech);
         server.createContext("/v1/chat/completions", this::mimo);
+        server.createContext("/api/v1/services/aigc/multimodal-generation/generation", this::dashscope);
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.start();
     }
@@ -80,6 +84,33 @@ final class FakeUpstream implements AutoCloseable {
         audioAuthHeaders.add(String.valueOf(exchange.getRequestHeaders().getFirst("api-key")));
         String body = "{\"choices\":[{\"message\":{\"audio\":{\"data\":\"" + Base64.getEncoder().encodeToString(WAV) + "\"}}}]}";
         send(exchange, 200, "application/json", body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Qwen-TTS style reply: a real PCM WAV whose data is 2 bytes per input character, returned inline. */
+    private void dashscope(HttpExchange exchange) throws IOException {
+        JsonNode request = mapper.readTree(exchange.getRequestBody());
+        dashscopeRequests.add(request);
+        dashscopeAuthHeaders.add(String.valueOf(exchange.getRequestHeaders().getFirst("Authorization")));
+        if (dashscopeStatus != 200) {
+            send(exchange, dashscopeStatus, "application/json", "{\"code\":\"Throttling\",\"message\":\"synthetic\"}".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        byte[] wav = pcmWav(request.path("input").path("text").asText().length() * 2);
+        String body = "{\"output\":{\"finish_reason\":\"stop\",\"audio\":{\"data\":\"" + Base64.getEncoder().encodeToString(wav) + "\",\"url\":\"\"}}}";
+        send(exchange, 200, "application/json", body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 16-bit mono 24 kHz PCM WAV with {@code dataBytes} bytes of samples. */
+    static byte[] pcmWav(int dataBytes) {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(44 + dataBytes).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + dataBytes).put("WAVE".getBytes(StandardCharsets.US_ASCII));
+        b.put("fmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16).putShort((short) 1).putShort((short) 1)
+                .putInt(24000).putInt(48000).putShort((short) 2).putShort((short) 16);
+        b.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(dataBytes);
+        for (int i = 0; i < dataBytes; i++) {
+            b.put((byte) (i % 7));
+        }
+        return b.array();
     }
 
     private static byte[] png() throws IOException {

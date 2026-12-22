@@ -26,6 +26,12 @@ public record AudioSettings(
     public static final String MIMO_ENDPOINT = "/v1/chat/completions";
     public static final String MIMO_BASE_URL = "https://api.xiaomimimo.com";
     public static final String MIMO_MODEL = "mimo-v2.5-tts";
+    /** Alibaba Cloud Model Studio (DashScope) Qwen-TTS, non-streaming multimodal-generation API. */
+    public static final String DASHSCOPE = "DASHSCOPE_QWEN_TTS";
+    public static final String DASHSCOPE_BASE_URL = "https://dashscope.aliyuncs.com";
+    public static final String DASHSCOPE_ENDPOINT = "/api/v1/services/aigc/multimodal-generation/generation";
+    public static final String DASHSCOPE_MODEL = "qwen3-tts-flash";
+    public static final String DASHSCOPE_LANGUAGE = "Chinese";
 
     public static AudioSettings defaults() {
         return new AudioSettings(false, OPENAI, "", OPENAI_ENDPOINT, "", "", "zh-CN-YunxiNeural", 1.0, 0,
@@ -37,16 +43,23 @@ public record AudioSettings(
         return MIMO.equals(providerType);
     }
 
+    @JsonIgnore
+    public boolean isDashScope() {
+        return DASHSCOPE.equals(providerType);
+    }
+
     public AudioSettings normalized(AudioSettings previous) {
         String type = Text.orDefault(providerType, OPENAI).toUpperCase(Locale.ROOT);
         if (type.equals("OPENAI_SPEECH")) {
             type = OPENAI;
         }
-        if (!type.equals(OPENAI) && !type.equals(MIMO)) {
-            throw new IllegalArgumentException("Audio provider type must be OPENAI_COMPATIBLE or MIMO_TTS.");
+        if (!type.equals(OPENAI) && !type.equals(MIMO) && !type.equals(DASHSCOPE)) {
+            throw new IllegalArgumentException("Audio provider type must be OPENAI_COMPATIBLE, MIMO_TTS or DASHSCOPE_QWEN_TTS.");
         }
         boolean mimo = type.equals(MIMO);
-        String format = Text.orDefault(outputFormat, mimo ? "wav" : "mp3").toLowerCase(Locale.ROOT);
+        boolean dashscope = type.equals(DASHSCOPE);
+        // Qwen-TTS returns WAV only.
+        String format = dashscope ? "wav" : Text.orDefault(outputFormat, mimo ? "wav" : "mp3").toLowerCase(Locale.ROOT);
         if (!format.equals("mp3") && !format.equals("wav")) {
             throw new IllegalArgumentException("Audio output format must be mp3 or wav.");
         }
@@ -63,14 +76,14 @@ public record AudioSettings(
         return new AudioSettings(
                 enabled,
                 type,
-                Text.orDefault(baseUrl, mimo ? MIMO_BASE_URL : ""),
-                Text.path(endpointPath, mimo ? MIMO_ENDPOINT : OPENAI_ENDPOINT),
+                Text.orDefault(baseUrl, mimo ? MIMO_BASE_URL : dashscope ? DASHSCOPE_BASE_URL : ""),
+                Text.path(endpointPath, mimo ? MIMO_ENDPOINT : dashscope ? DASHSCOPE_ENDPOINT : OPENAI_ENDPOINT),
                 key,
-                Text.orDefault(model, mimo ? MIMO_MODEL : ""),
+                Text.orDefault(model, mimo ? MIMO_MODEL : dashscope ? DASHSCOPE_MODEL : ""),
                 Text.strip(voice),
                 speed,
                 pitch,
-                Text.strip(style),
+                dashscope ? Text.orDefault(style, DASHSCOPE_LANGUAGE) : Text.strip(style),
                 format,
                 requestTimeoutSeconds,
                 maxChars
@@ -89,6 +102,9 @@ public record AudioSettings(
         }
         if (isMimo() && Text.isBlank(apiKey)) {
             return "MiMo TTS API key is not configured.";
+        }
+        if (isDashScope() && Text.isBlank(apiKey)) {
+            return "DashScope API key is not configured.";
         }
         return null;
     }

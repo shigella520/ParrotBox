@@ -3,6 +3,7 @@ package io.github.shigella520.parrotbox.generation;
 import io.github.shigella520.parrotbox.page.PageRecord;
 import io.github.shigella520.parrotbox.page.PageRepository;
 import io.github.shigella520.parrotbox.render.MarkdownRenderer;
+import io.github.shigella520.parrotbox.settings.AudioChannel;
 import io.github.shigella520.parrotbox.settings.AudioSettings;
 import io.github.shigella520.parrotbox.settings.ImageSettings;
 import io.github.shigella520.parrotbox.settings.SettingsService;
@@ -14,6 +15,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 
@@ -116,36 +119,49 @@ public class GenerationService {
         if (page == null) {
             return;
         }
-        AudioSettings config = settings.audio();
-        String key = null;
-        try {
-            String problem = config.readinessProblem();
-            if (problem != null) {
-                throw new UpstreamException(problem);
-            }
-            Narration narration = narration(page, config.maxChars());
-            AudioGenerator.GeneratedAudio audio = audios.generate(config, narration.text());
-            key = storage.save(page.token(), "audio-" + job + "." + audio.format(), audio.bytes());
-            String previous = page.audioKey();
-            if (pages.completeAudio(pageId, job, key, audio.format(), narration.truncated(), clock.millis())) {
-                if (previous != null && !previous.equals(key)) {
-                    storage.delete(previous);
+        // Channels in priority order: the first enabled channel that succeeds produces the narration.
+        List<AudioChannel> channels = settings.enabledAudioChannels();
+        List<String> failures = new ArrayList<>();
+        if (channels.isEmpty()) {
+            failures.add("Narration is disabled.");
+        }
+        for (AudioChannel channel : channels) {
+            AudioSettings config = channel.settings();
+            String key = null;
+            try {
+                String problem = config.readinessProblem();
+                if (problem != null) {
+                    throw new UpstreamException(problem);
                 }
-                log.info("audio_ready page={} job={} durationMs={} chars={}", pageId, job, audio.durationMs(),
-                        narration.text().length());
-            } else {
+                Narration narration = narration(page, config.maxChars());
+                AudioGenerator.GeneratedAudio audio = audios.generate(config, narration.text());
+                key = storage.save(page.token(), "audio-" + job + "." + audio.format(), audio.bytes());
+                String previous = page.audioKey();
+                if (pages.completeAudio(pageId, job, key, audio.format(), narration.truncated(), clock.millis())) {
+                    if (previous != null && !previous.equals(key)) {
+                        storage.delete(previous);
+                    }
+                    log.info("audio_ready page={} job={} channel={} durationMs={} chars={}", pageId, job, channel.id(),
+                            audio.durationMs(), narration.text().length());
+                } else {
+                    storage.delete(key);
+                }
+                return;
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                pages.failAudio(pageId, job, "Generation was interrupted.", clock.millis());
+                storage.delete(key);
+                return;
+            } catch (Exception exception) {
+                String message = safeMessage(exception, "Narration failed.");
+                log.warn("audio_channel_failed page={} job={} channel={} error={}", pageId, job, channel.id(), message);
+                failures.add(channel.name() + ": " + message);
                 storage.delete(key);
             }
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            pages.failAudio(pageId, job, "Generation was interrupted.", clock.millis());
-            storage.delete(key);
-        } catch (Exception exception) {
-            String message = safeMessage(exception, "Narration failed.");
-            log.warn("audio_failed page={} job={} error={}", pageId, job, message);
-            pages.failAudio(pageId, job, message, clock.millis());
-            storage.delete(key);
         }
+        String message = Text.truncate(String.join("；", failures), 500);
+        log.warn("audio_failed page={} job={} error={}", pageId, job, message);
+        pages.failAudio(pageId, job, message, clock.millis());
     }
 
     public static String coverPrompt(PageRecord page, ImageSettings config) {

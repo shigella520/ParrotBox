@@ -321,7 +321,7 @@ async function loadSettings() {
     try {
         state.settings = await api("/api/admin/settings");
         fill("image", state.settings.image);
-        fill("audio", state.settings.audio);
+        renderChannels(state.settings.audioChannels || []);
         fill("general", state.settings.general);
     } catch (error) {
         if (error.status !== 401) {
@@ -331,7 +331,10 @@ async function loadSettings() {
 }
 
 function fill(name, values) {
-    const form = $(`[data-settings-form="${name}"]`);
+    fillForm($(`[data-settings-form="${name}"]`), values);
+}
+
+function fillForm(form, values) {
     Object.entries(values).forEach(([key, value]) => {
         const input = form.elements.namedItem(key);
         if (!input) {
@@ -422,20 +425,174 @@ async function testSettings(event) {
     }
 }
 
+// ---- Narration channels ----
+
+const PROVIDER_DEFAULTS = {
+    OPENAI_COMPATIBLE: {baseUrl: "", endpointPath: "/v1/audio/speech", model: "", outputFormat: "mp3", style: ""},
+    MIMO_TTS: {baseUrl: "https://api.xiaomimimo.com", endpointPath: "/v1/chat/completions", model: "mimo-v2.5-tts", outputFormat: "wav", style: ""},
+    DASHSCOPE_QWEN_TTS: {baseUrl: "https://dashscope.aliyuncs.com", endpointPath: "/api/v1/services/aigc/multimodal-generation/generation", model: "qwen3-tts-flash", outputFormat: "wav", style: "Chinese"}
+};
+
+function channelForms() {
+    return $$("[data-channel-list] [data-channel]");
+}
+
+function renderChannels(channels) {
+    $("[data-channel-list]").replaceChildren(...channels.map(channelForm));
+    updateChannelRanks();
+    setChannelStatus("");
+}
+
+function channelForm(channel) {
+    const fragment = $("[data-channel-template]").content.cloneNode(true);
+    const form = $("[data-channel]", fragment);
+    form.dataset.channelId = channel.id || "";
+    fillForm(form, channel.settings || {});
+    form.elements.namedItem("name").value = channel.name || "";
+    form.addEventListener("submit", (event) => event.preventDefault());
+    form.elements.namedItem("enabled").addEventListener("change", updateChannelRanks);
+    form.elements.namedItem("providerType").addEventListener("change", applyProviderDefaults);
+    $("[data-channel-test]", form).addEventListener("click", () => testChannel(form));
+    $("[data-channel-remove]", form).addEventListener("click", () => {
+        if (window.confirm("删除这个渠道？保存后生效。")) {
+            form.remove();
+            updateChannelRanks();
+            setChannelStatus("有未保存的修改");
+        }
+    });
+    $$("[data-move]", form).forEach((button) => button.addEventListener("click", () => {
+        const forms = channelForms();
+        const target = forms[forms.indexOf(form) + Number(button.dataset.move)];
+        if (target) {
+            Number(button.dataset.move) < 0 ? target.before(form) : target.after(form);
+            updateChannelRanks();
+            setChannelStatus("有未保存的修改");
+            // At the top or bottom this button becomes disabled; keep focus on the card's other move button.
+            (button.disabled ? $(`[data-move="${-Number(button.dataset.move)}"]`, form) : button).focus();
+        }
+    }));
+    return form;
+}
+
+/** Badge per channel: the first enabled one is in use, later enabled ones are fallbacks. */
+export function channelRanks(enabledFlags) {
+    let backup = 0;
+    let current = false;
+    return enabledFlags.map((enabled) => {
+        if (!enabled) {
+            return {label: "未启用", kind: "off"};
+        }
+        if (!current) {
+            current = true;
+            return {label: "当前使用", kind: "current"};
+        }
+        backup += 1;
+        return {label: `备用 ${backup}`, kind: "backup"};
+    });
+}
+
+function updateChannelRanks() {
+    const forms = channelForms();
+    const ranks = channelRanks(forms.map((form) => form.elements.namedItem("enabled").checked));
+    forms.forEach((form, index) => {
+        const badge = $("[data-channel-rank]", form);
+        badge.textContent = ranks[index].label;
+        badge.className = `badge ${ranks[index].kind}`;
+        $('[data-move="-1"]', form).disabled = index === 0;
+        $('[data-move="1"]', form).disabled = index === forms.length - 1;
+    });
+}
+
+function setChannelStatus(message, kind) {
+    const node = $("[data-channel-status]");
+    node.textContent = message;
+    node.className = `status ${kind || ""}`;
+}
+
+function channelSettings(form) {
+    const values = collect(form);
+    delete values.name;
+    return values;
+}
+
+function addChannel() {
+    const form = channelForm({
+        id: "",
+        name: "新渠道",
+        settings: {enabled: false, providerType: "OPENAI_COMPATIBLE", ...PROVIDER_DEFAULTS.OPENAI_COMPATIBLE,
+            voice: "", speed: 1, pitch: 0, requestTimeoutSeconds: 120, maxChars: 8000, apiKeyConfigured: false}
+    });
+    $("[data-channel-list]").append(form);
+    updateChannelRanks();
+    setChannelStatus("有未保存的修改");
+    form.elements.namedItem("name").focus();
+    form.elements.namedItem("name").select();
+}
+
+async function saveChannels() {
+    const forms = channelForms();
+    const invalid = forms.find((form) => !form.reportValidity());
+    if (invalid) {
+        return;
+    }
+    setChannelStatus("保存中…");
+    try {
+        const saved = await api("/api/admin/settings/audio-channels", {
+            method: "PUT",
+            body: {
+                channels: forms.map((form) => ({
+                    id: form.dataset.channelId || null,
+                    name: form.elements.namedItem("name").value,
+                    settings: channelSettings(form),
+                    clearApiKey: form.elements.namedItem("clearApiKey").checked
+                }))
+            }
+        });
+        renderChannels(saved);
+        setChannelStatus("已保存", "ok");
+    } catch (error) {
+        setChannelStatus(error.message, "fail");
+    }
+}
+
+async function testChannel(form) {
+    const output = $("[data-test-output]", form);
+    const button = $("[data-channel-test]", form);
+    button.disabled = true;
+    output.hidden = true;
+    setStatus(form, "合成中…");
+    try {
+        const result = await api("/api/admin/settings/audio/test", {
+            method: "POST",
+            body: {channelId: form.dataset.channelId || null, settings: channelSettings(form)}
+        });
+        const seconds = (result.durationMs / 1000).toFixed(1);
+        if (result.ok) {
+            output.src = result.dataUrl;
+            output.hidden = false;
+            setStatus(form, `成功，用时 ${seconds} 秒（试听不会保存设置）`, "ok");
+        } else {
+            setStatus(form, `失败：${result.message}`, "fail");
+        }
+    } catch (error) {
+        setStatus(form, error.message, "fail");
+    } finally {
+        button.disabled = false;
+    }
+}
+
 function applyProviderDefaults(event) {
     const form = event.currentTarget.form;
-    const mimo = event.currentTarget.value === "MIMO_TTS";
-    const set = (name, openai, mimoValue) => {
+    const next = PROVIDER_DEFAULTS[event.currentTarget.value];
+    const known = Object.values(PROVIDER_DEFAULTS);
+    ["baseUrl", "endpointPath", "model", "style"].forEach((name) => {
         const input = form.elements.namedItem(name);
-        const known = [openai, mimoValue, ""];
-        if (known.includes(input.value)) {
-            input.value = mimo ? mimoValue : openai;
+        // Replace only values the user has not customised.
+        if (input.value === "" || known.some((defaults) => defaults[name] === input.value)) {
+            input.value = next[name];
         }
-    };
-    set("endpointPath", "/v1/audio/speech", "/v1/chat/completions");
-    set("baseUrl", "", "https://api.xiaomimimo.com");
-    set("model", "", "mimo-v2.5-tts");
-    form.elements.namedItem("outputFormat").value = mimo ? "wav" : "mp3";
+    });
+    form.elements.namedItem("outputFormat").value = next.outputFormat;
 }
 
 async function copy(text) {
@@ -497,7 +654,8 @@ function bind() {
     $("[data-copy-key]").addEventListener("click", () => copy($("[data-client-key-value]").textContent));
     $$("[data-settings-form]").forEach((form) => form.addEventListener("submit", saveSettings));
     $$("[data-test]").forEach((button) => button.addEventListener("click", testSettings));
-    $('[data-settings-form="audio"] select[name="providerType"]').addEventListener("change", applyProviderDefaults);
+    $("[data-channel-add]").addEventListener("click", addChannel);
+    $("[data-channel-save]").addEventListener("click", saveChannels);
 }
 
 async function boot() {
