@@ -282,6 +282,51 @@ class ParrotBoxFlowTest {
     }
 
     @Test
+    void qwenAudioSendsDialectHintAndJoinsSegments() throws Exception {
+        Map<String, Object> audio = dashScopeAudio(true);
+        audio.put("providerType", "DASHSCOPE_QWEN_AUDIO_TTS");
+        audio.put("voice", "xunanchuan_v3.1");
+        audio.put("style", "zh-yue");
+        configureChannels(List.of(channel("qa", "阿里百炼 Qwen-Audio", audio)));
+        int before = UPSTREAM.qwenAudioRequests.size();
+        String sentence = "呢句係用嚟測試長文會唔會拆開再駁返埋一齊嘅。";
+        TestClient caller = newCaller("qwen-audio");
+        JsonNode page = caller.post("/api/v1/pages", Map.of("title", "粤语长文", "markdown", sentence.repeat(200),
+                "cover", false, "wait_seconds", 20)).json();
+        assertThat(page.path("narration").path("status").asText()).isEqualTo("ready");
+        assertThat(page.path("narration").path("url").asText()).contains("/audio.wav?v=");
+
+        List<JsonNode> requests = UPSTREAM.qwenAudioRequests.subList(before, UPSTREAM.qwenAudioRequests.size());
+        assertThat(requests.size()).isGreaterThanOrEqualTo(2);
+        int totalChars = 0;
+        for (JsonNode request : requests) {
+            JsonNode input = request.path("input");
+            assertThat(input.path("text").asText().length()).isLessThanOrEqualTo(1000);
+            totalChars += input.path("text").asText().length();
+            assertThat(request.path("model").asText()).isEqualTo("qwen-audio-3.1-tts-flash");
+            assertThat(input.path("voice").asText()).isEqualTo("xunanchuan_v3.1");
+            assertThat(input.path("format").asText()).isEqualTo("wav");
+            assertThat(input.path("sample_rate").asInt()).isEqualTo(24000);
+            assertThat(input.path("language_hints").toString()).isEqualTo("[\"zh-yue\"]");
+            assertThat(input.has("language_type")).isFalse();
+        }
+        assertThat(UPSTREAM.qwenAudioAuthHeaders.subList(before, UPSTREAM.qwenAudioAuthHeaders.size()))
+                .containsOnly("Bearer synthetic-dashscope-key");
+        byte[] wav = admin.get(admin.local(page.path("narration").path("url").asText())).bytes();
+        assertThat(wav.length).isEqualTo(44 + totalChars * 2);
+
+        // A blank hint sends no language_hints; the saved settings fill in the endpoint and model.
+        audio.put("style", "");
+        configureChannels(List.of(channel("qa", "阿里百炼 Qwen-Audio", audio)));
+        JsonNode saved = admin.get("/api/admin/settings").json().path("audioChannels").path(0).path("settings");
+        assertThat(saved.path("endpointPath").asText()).isEqualTo("/api/v1/services/audio/tts/SpeechSynthesizer");
+        assertThat(saved.path("outputFormat").asText()).isEqualTo("wav");
+        int mark = UPSTREAM.qwenAudioRequests.size();
+        caller.post("/api/v1/pages", Map.of("title", "普通话", "markdown", "一句普通话。", "cover", false, "wait_seconds", 20));
+        assertThat(UPSTREAM.qwenAudioRequests.get(mark).path("input").has("language_hints")).isFalse();
+    }
+
+    @Test
     void fallsBackToTheNextEnabledChannelAndReportsEveryFailure() throws Exception {
         UPSTREAM.dashscopeStatus = 500;
         Map<String, Object> mimo = new LinkedHashMap<>();

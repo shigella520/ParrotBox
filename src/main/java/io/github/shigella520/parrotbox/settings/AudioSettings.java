@@ -32,6 +32,10 @@ public record AudioSettings(
     public static final String DASHSCOPE_ENDPOINT = "/api/v1/services/aigc/multimodal-generation/generation";
     public static final String DASHSCOPE_MODEL = "qwen3-tts-flash";
     public static final String DASHSCOPE_LANGUAGE = "Chinese";
+    /** DashScope Qwen-Audio TTS (qwen-audio-3.1-tts-flash and later), non-streaming SpeechSynthesizer API. */
+    public static final String QWEN_AUDIO = "DASHSCOPE_QWEN_AUDIO_TTS";
+    public static final String QWEN_AUDIO_ENDPOINT = "/api/v1/services/audio/tts/SpeechSynthesizer";
+    public static final String QWEN_AUDIO_MODEL = "qwen-audio-3.1-tts-flash";
 
     public static AudioSettings defaults() {
         return new AudioSettings(false, OPENAI, "", OPENAI_ENDPOINT, "", "", "zh-CN-YunxiNeural", 1.0, 0,
@@ -48,18 +52,25 @@ public record AudioSettings(
         return DASHSCOPE.equals(providerType);
     }
 
+    @JsonIgnore
+    public boolean isQwenAudio() {
+        return QWEN_AUDIO.equals(providerType);
+    }
+
     public AudioSettings normalized(AudioSettings previous) {
         String type = Text.orDefault(providerType, OPENAI).toUpperCase(Locale.ROOT);
         if (type.equals("OPENAI_SPEECH")) {
             type = OPENAI;
         }
-        if (!type.equals(OPENAI) && !type.equals(MIMO) && !type.equals(DASHSCOPE)) {
-            throw new IllegalArgumentException("Audio provider type must be OPENAI_COMPATIBLE, MIMO_TTS or DASHSCOPE_QWEN_TTS.");
+        if (!type.equals(OPENAI) && !type.equals(MIMO) && !type.equals(DASHSCOPE) && !type.equals(QWEN_AUDIO)) {
+            throw new IllegalArgumentException(
+                    "Audio provider type must be OPENAI_COMPATIBLE, MIMO_TTS, DASHSCOPE_QWEN_TTS or DASHSCOPE_QWEN_AUDIO_TTS.");
         }
         boolean mimo = type.equals(MIMO);
         boolean dashscope = type.equals(DASHSCOPE);
-        // Qwen-TTS returns WAV only.
-        String format = dashscope ? "wav" : Text.orDefault(outputFormat, mimo ? "wav" : "mp3").toLowerCase(Locale.ROOT);
+        boolean qwenAudio = type.equals(QWEN_AUDIO);
+        // Both DashScope APIs are asked for WAV so segments can be joined; the MP3 encoder shrinks the result.
+        String format = dashscope || qwenAudio ? "wav" : Text.orDefault(outputFormat, mimo ? "wav" : "mp3").toLowerCase(Locale.ROOT);
         if (!format.equals("mp3") && !format.equals("wav")) {
             throw new IllegalArgumentException("Audio output format must be mp3 or wav.");
         }
@@ -76,13 +87,15 @@ public record AudioSettings(
         return new AudioSettings(
                 enabled,
                 type,
-                Text.orDefault(baseUrl, mimo ? MIMO_BASE_URL : dashscope ? DASHSCOPE_BASE_URL : ""),
-                Text.path(endpointPath, mimo ? MIMO_ENDPOINT : dashscope ? DASHSCOPE_ENDPOINT : OPENAI_ENDPOINT),
+                Text.orDefault(baseUrl, mimo ? MIMO_BASE_URL : dashscope || qwenAudio ? DASHSCOPE_BASE_URL : ""),
+                Text.path(endpointPath, mimo ? MIMO_ENDPOINT : dashscope ? DASHSCOPE_ENDPOINT
+                        : qwenAudio ? QWEN_AUDIO_ENDPOINT : OPENAI_ENDPOINT),
                 key,
-                Text.orDefault(model, mimo ? MIMO_MODEL : dashscope ? DASHSCOPE_MODEL : ""),
+                Text.orDefault(model, mimo ? MIMO_MODEL : dashscope ? DASHSCOPE_MODEL : qwenAudio ? QWEN_AUDIO_MODEL : ""),
                 Text.strip(voice),
                 speed,
                 pitch,
+                // DashScope Qwen-TTS: language_type. Qwen-Audio: language hint such as zh-yue (blank = none).
                 dashscope ? Text.orDefault(style, DASHSCOPE_LANGUAGE) : Text.strip(style),
                 format,
                 requestTimeoutSeconds,
@@ -103,7 +116,7 @@ public record AudioSettings(
         if (isMimo() && Text.isBlank(apiKey)) {
             return "MiMo TTS API key is not configured.";
         }
-        if (isDashScope() && Text.isBlank(apiKey)) {
+        if ((isDashScope() || isQwenAudio()) && Text.isBlank(apiKey)) {
             return "DashScope API key is not configured.";
         }
         return null;

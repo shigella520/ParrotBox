@@ -147,6 +147,7 @@
                                     <option value="OPENAI_COMPATIBLE">OpenAI 兼容（/v1/audio/speech）</option>
                                     <option value="MIMO_TTS">小米 MiMo TTS</option>
                                     <option value="DASHSCOPE_QWEN_TTS">阿里百炼 Qwen-TTS</option>
+                                    <option value="DASHSCOPE_QWEN_AUDIO_TTS">阿里百炼 Qwen-Audio 3.1</option>
                                 </select>
                             </label>
                             <label class="field"><span>接口地址</span><input name="baseUrl" autocomplete="off"></label>
@@ -154,7 +155,7 @@
                             <label class="field"><span>API Key</span><input name="apiKey" type="password" autocomplete="new-password" data-key-input></label>
                             <label class="field"><span>模型</span><input name="model" autocomplete="off"></label>
                             <label class="field"><span>音色</span><input name="voice" autocomplete="off"></label>
-                            <label class="field"><span>风格 / 语气标签 / 语言</span><input name="style" placeholder="微软填 newscast；MiMo 填 粤语；百炼填 Chinese" autocomplete="off"></label>
+                            <label class="field"><span>风格 / 语气标签 / 语言</span><input name="style" placeholder="微软填 newscast；MiMo 填 粤语；百炼 Qwen-TTS 填 Chinese；Qwen-Audio 粤语填 zh-yue" autocomplete="off"></label>
                             <label class="field"><span>语速</span><input name="speed" type="number" min="0.5" max="2.5" step="0.1"></label>
                             <label class="field"><span>音调</span><input name="pitch" type="number" min="-50" max="50" step="1"></label>
                             <label class="field"><span>输出格式</span>

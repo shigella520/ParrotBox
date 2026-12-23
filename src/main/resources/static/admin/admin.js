@@ -430,7 +430,8 @@ async function testSettings(event) {
 const PROVIDER_DEFAULTS = {
     OPENAI_COMPATIBLE: {baseUrl: "", endpointPath: "/v1/audio/speech", model: "", outputFormat: "mp3", style: ""},
     MIMO_TTS: {baseUrl: "https://api.xiaomimimo.com", endpointPath: "/v1/chat/completions", model: "mimo-v2.5-tts", outputFormat: "wav", style: ""},
-    DASHSCOPE_QWEN_TTS: {baseUrl: "https://dashscope.aliyuncs.com", endpointPath: "/api/v1/services/aigc/multimodal-generation/generation", model: "qwen3-tts-flash", outputFormat: "wav", style: "Chinese"}
+    DASHSCOPE_QWEN_TTS: {baseUrl: "https://dashscope.aliyuncs.com", endpointPath: "/api/v1/services/aigc/multimodal-generation/generation", model: "qwen3-tts-flash", outputFormat: "wav", style: "Chinese"},
+    DASHSCOPE_QWEN_AUDIO_TTS: {baseUrl: "https://dashscope.aliyuncs.com", endpointPath: "/api/v1/services/audio/tts/SpeechSynthesizer", model: "qwen-audio-3.1-tts-flash", outputFormat: "wav", style: ""}
 };
 
 function channelForms() {

@@ -34,6 +34,8 @@ final class FakeUpstream implements AutoCloseable {
     volatile int dashscopeStatus = 200;
     final List<JsonNode> dashscopeRequests = new CopyOnWriteArrayList<>();
     final List<String> dashscopeAuthHeaders = new CopyOnWriteArrayList<>();
+    final List<JsonNode> qwenAudioRequests = new CopyOnWriteArrayList<>();
+    final List<String> qwenAudioAuthHeaders = new CopyOnWriteArrayList<>();
     /** When set, image requests block until it is counted down. */
     volatile CountDownLatch imageGate;
 
@@ -43,6 +45,7 @@ final class FakeUpstream implements AutoCloseable {
         server.createContext("/v1/audio/speech", this::speech);
         server.createContext("/v1/chat/completions", this::mimo);
         server.createContext("/api/v1/services/aigc/multimodal-generation/generation", this::dashscope);
+        server.createContext("/api/v1/services/audio/tts/SpeechSynthesizer", this::qwenAudio);
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.start();
     }
@@ -97,6 +100,17 @@ final class FakeUpstream implements AutoCloseable {
         }
         byte[] wav = pcmWav(request.path("input").path("text").asText().length() * 2);
         String body = "{\"output\":{\"finish_reason\":\"stop\",\"audio\":{\"data\":\"" + Base64.getEncoder().encodeToString(wav) + "\",\"url\":\"\"}}}";
+        send(exchange, 200, "application/json", body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Qwen-Audio SpeechSynthesizer style reply: the same inline WAV shape as Qwen-TTS. */
+    private void qwenAudio(HttpExchange exchange) throws IOException {
+        JsonNode request = mapper.readTree(exchange.getRequestBody());
+        qwenAudioRequests.add(request);
+        qwenAudioAuthHeaders.add(String.valueOf(exchange.getRequestHeaders().getFirst("Authorization")));
+        byte[] wav = pcmWav(request.path("input").path("text").asText().length() * 2);
+        String body = "{\"output\":{\"finish_reason\":\"stop\",\"audio\":{\"data\":\"" + Base64.getEncoder().encodeToString(wav)
+                + "\",\"url\":\"\"}},\"usage\":{\"characters\":1}}";
         send(exchange, 200, "application/json", body.getBytes(StandardCharsets.UTF_8));
     }
 

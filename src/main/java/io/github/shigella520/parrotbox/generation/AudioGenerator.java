@@ -22,7 +22,8 @@ import java.util.Map;
 
 /**
  * Text to speech through an OpenAI {@code /v1/audio/speech} compatible endpoint, MiMo TTS
- * ({@code /v1/chat/completions} with an audio block) or DashScope Qwen-TTS (multimodal-generation API).
+ * ({@code /v1/chat/completions} with an audio block), DashScope Qwen-TTS (multimodal-generation API) or
+ * DashScope Qwen-Audio TTS (SpeechSynthesizer API).
  */
 @Component
 public class AudioGenerator {
@@ -30,6 +31,12 @@ public class AudioGenerator {
     static final long MAX_AUDIO_BYTES = 60L * 1024 * 1024;
     /** Qwen-TTS accepts at most 600 characters per request; keep a margin. */
     static final int DASHSCOPE_SEGMENT_CHARS = 500;
+    /**
+     * Qwen-Audio documents 20000 characters per request, but synthesis takes about 30 s per 1000 characters
+     * (measured: 1850 Cantonese characters, 59 s), so segments keep each request well inside the timeout.
+     */
+    static final int QWEN_AUDIO_SEGMENT_CHARS = 1000;
+    static final int QWEN_AUDIO_SAMPLE_RATE = 24000;
     private static final int MAX_DOWNLOAD_REDIRECTS = 3;
 
     private final HttpClient httpClient;
@@ -45,7 +52,7 @@ public class AudioGenerator {
     public GeneratedAudio generate(AudioSettings settings, String text) throws IOException, InterruptedException {
         long started = System.nanoTime();
         byte[] audio = settings.isMimo() ? mimo(settings, text)
-                : settings.isDashScope() ? dashScope(settings, text)
+                : settings.isDashScope() || settings.isQwenAudio() ? dashScope(settings, text)
                 : openAi(settings, text);
         if (audio.length == 0) {
             throw new UpstreamException("Audio provider returned no audio.");
@@ -145,12 +152,13 @@ public class AudioGenerator {
 
     private byte[] dashScope(AudioSettings settings, String text) throws IOException, InterruptedException {
         URI endpoint = Upstream.endpoint(settings.baseUrl(), settings.endpointPath());
-        List<String> segments = segments(text, DASHSCOPE_SEGMENT_CHARS);
+        List<String> segments = segments(text, settings.isQwenAudio() ? QWEN_AUDIO_SEGMENT_CHARS : DASHSCOPE_SEGMENT_CHARS);
         if (segments.isEmpty()) {
             throw new UpstreamException("Nothing to narrate.");
         }
-        log.info("audio_request_start provider=dashscope model={} voice={} endpoint={} chars={} segments={}",
-                settings.model(), settings.voice(), endpoint, text.length(), segments.size());
+        log.info("audio_request_start provider={} model={} voice={} endpoint={} chars={} segments={}",
+                settings.isQwenAudio() ? "qwen-audio" : "dashscope", settings.model(), settings.voice(), endpoint,
+                text.length(), segments.size());
         List<byte[]> parts = new ArrayList<>();
         long total = 0;
         for (String segment : segments) {
@@ -168,9 +176,20 @@ public class AudioGenerator {
         Map<String, Object> input = new LinkedHashMap<>();
         input.put("text", text);
         input.put("voice", settings.voice());
-        input.put("language_type", Text.orDefault(settings.style(), AudioSettings.DASHSCOPE_LANGUAGE));
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", Text.orDefault(settings.model(), AudioSettings.DASHSCOPE_MODEL));
+        if (settings.isQwenAudio()) {
+            input.put("format", "wav");
+            input.put("sample_rate", QWEN_AUDIO_SAMPLE_RATE);
+            String hint = Text.strip(settings.style());
+            if (!hint.isEmpty()) {
+                // A dialect such as zh-yue (Cantonese); only the first hint is used by the API.
+                input.put("language_hints", List.of(hint));
+            }
+            body.put("model", Text.orDefault(settings.model(), AudioSettings.QWEN_AUDIO_MODEL));
+        } else {
+            input.put("language_type", Text.orDefault(settings.style(), AudioSettings.DASHSCOPE_LANGUAGE));
+            body.put("model", Text.orDefault(settings.model(), AudioSettings.DASHSCOPE_MODEL));
+        }
         body.put("input", input);
         HttpRequest request = HttpRequest.newBuilder(endpoint)
                 .timeout(Upstream.timeout(settings.requestTimeoutSeconds()))

@@ -16,6 +16,9 @@ public record AudioChannel(String id, String name, AudioSettings settings) {
         if (settings.isDashScope()) {
             return "阿里百炼";
         }
+        if (settings.isQwenAudio()) {
+            return "阿里百炼 Qwen-Audio";
+        }
         return "OpenAI 兼容";
     }
 }
