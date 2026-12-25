@@ -4,11 +4,8 @@ import io.github.shigella520.parrotbox.page.PageUrls;
 import io.github.shigella520.parrotbox.stats.StatsService;
 import org.springframework.stereotype.Component;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,8 +19,8 @@ public class HomeRenderer {
 
     private final Template template = Template.load("templates/home.html", Set.of("tilesHtml", "chartHtml"));
     private final PageUrls urls;
-    private final String cssUrl = versioned(PageRenderer.CSS_PATH);
-    private final String homeCssUrl = versioned(HOME_CSS_PATH);
+    private final String cssUrl = Template.versioned(PageRenderer.CSS_PATH);
+    private final String homeCssUrl = Template.versioned(HOME_CSS_PATH);
 
     public HomeRenderer(PageUrls urls) {
         this.urls = urls;
@@ -112,14 +109,5 @@ public class HomeRenderer {
 
     private static String isoDay(LocalDate day) {
         return day.toString();
-    }
-
-    private static String versioned(String path) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(Template.readBytes("static" + path));
-            return path + "?v=" + HexFormat.of().formatHex(digest).substring(0, 12);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
-        }
     }
 }

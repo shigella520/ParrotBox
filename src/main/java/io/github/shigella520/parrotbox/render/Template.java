@@ -6,7 +6,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -72,6 +75,16 @@ final class Template {
 
     static String readText(String path) {
         return new String(readBytes(path), StandardCharsets.UTF_8);
+    }
+
+    /** Appends a short content hash query parameter so CDN and browser caches never serve stale static assets. */
+    static String versioned(String path) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(readBytes("static" + path));
+            return path + "?v=" + HexFormat.of().formatHex(digest).substring(0, 12);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
+        }
     }
 
     private record Segment(String text, String name, boolean raw) {

@@ -18,7 +18,6 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
         registry.addRedirectViewController("/admin", "/admin/");
-        registry.addViewController("/admin/").setViewName("forward:/admin/index.html");
     }
 
     /** Admin pages: strict CSP, no framing, no caching so a deploy is picked up immediately. */

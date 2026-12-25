@@ -420,6 +420,25 @@ class ParrotBoxFlowTest {
     }
 
     @Test
+    void adminShellVersionsCssAndJsAssets() throws Exception {
+        TestClient.Response page = admin.get("/admin/");
+        assertThat(page.status()).isEqualTo(200);
+        assertThat(page.text()).containsPattern("/admin/admin\\.css\\?v=[0-9a-f]{12}");
+        assertThat(page.text()).containsPattern("/admin/admin\\.js\\?v=[0-9a-f]{12}");
+        assertThat(page.text()).contains("{{title}}", "{{subtitle}}", "{{excerpt}}", "{{style}}");
+
+        var jsMatcher = java.util.regex.Pattern.compile("/admin/admin\\.js\\?v=[0-9a-f]{12}").matcher(page.text());
+        assertThat(jsMatcher.find()).isTrue();
+        TestClient.Response js = admin.get(jsMatcher.group());
+        assertThat(js.status()).isEqualTo(200);
+        assertThat(js.text()).contains("CHANNEL_KINDS");
+
+        TestClient.Response direct = admin.get("/admin/index.html");
+        assertThat(direct.status()).isEqualTo(200);
+        assertThat(direct.text()).isEqualTo(page.text());
+    }
+
+    @Test
     void adminSettingsNeverExposeKeysAndRequireLogin() throws Exception {
         JsonNode settings = admin.get("/api/admin/settings").json();
         assertThat(settings.path("image").has("apiKey")).isFalse();

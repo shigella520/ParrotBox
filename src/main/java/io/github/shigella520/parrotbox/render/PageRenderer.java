@@ -6,13 +6,10 @@ import io.github.shigella520.parrotbox.page.PageUrls;
 import io.github.shigella520.parrotbox.settings.Text;
 import org.springframework.stereotype.Component;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.Map;
 import java.util.Set;
 
@@ -29,8 +26,8 @@ public class PageRenderer {
 
     private final Template page = Template.load("templates/page.html", Set.of("audioMeta", "bodyHtml", "sourceHtml", "ogImageSize"));
     private final Template notice = Template.load("templates/notice.html", Set.of());
-    private final String cssUrl = versioned(CSS_PATH);
-    private final String jsUrl = versioned(JS_PATH);
+    private final String cssUrl = Template.versioned(CSS_PATH);
+    private final String jsUrl = Template.versioned(JS_PATH);
     private final PageUrls urls;
     private final AssetStorage storage;
 
@@ -112,14 +109,5 @@ public class PageRenderer {
         return "<meta property=\"og:audio\" content=\"" + url + "\">\n"
                 + "    <meta property=\"og:audio:secure_url\" content=\"" + url + "\">\n"
                 + "    <meta property=\"og:audio:type\" content=\"" + MarkdownRenderer.escape(type) + "\">";
-    }
-
-    private static String versioned(String path) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(Template.readBytes("static" + path));
-            return path + "?v=" + HexFormat.of().formatHex(digest).substring(0, 12);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
-        }
     }
 }
