@@ -3,7 +3,12 @@ package io.github.shigella520.parrotbox.settings;
 import java.util.Locale;
 import java.util.Set;
 
-/** Cover image provider settings (OpenAI Images compatible). */
+/**
+ * Cover image settings (OpenAI Images compatible). The stored row holds the settings shared by every cover channel;
+ * {@link #forChannel} combines them with one {@link ImageChannel} into the configuration a request uses. The
+ * provider fields (base URL, endpoint, key, model) of the stored row are only read to migrate the single
+ * configuration used before channels existed.
+ */
 public record ImageSettings(
         boolean enabled,
         String baseUrl,
@@ -104,6 +109,20 @@ public record ImageSettings(
     public String requestSize() {
         String size = Text.orDefault(imageSize, DEFAULT_SIZE).toLowerCase(Locale.ROOT);
         return "auto".equals(size) ? DEFAULT_SIZE : size;
+    }
+
+    /** These shared settings combined with one channel's provider fields, ready for {@code ImageGenerator}. */
+    public ImageSettings forChannel(ImageChannel channel) {
+        return new ImageSettings(true, channel.baseUrl(), channel.endpointPath(), channel.apiKey(), channel.model(),
+                imageSize, quality, outputFormat, stylePrompt, promptTemplate, requestTimeoutSeconds);
+    }
+
+    /** Shared settings from {@code this} request; provider fields are kept from {@code stored}. */
+    public ImageSettings sharedWith(ImageSettings stored) {
+        ImageSettings shared = normalized(null);
+        return new ImageSettings(shared.enabled(), stored.baseUrl(), stored.endpointPath(), stored.apiKey(), stored.model(),
+                shared.imageSize(), shared.quality(), shared.outputFormat(), shared.stylePrompt(), shared.promptTemplate(),
+                shared.requestTimeoutSeconds());
     }
 
     public ImageSettings withApiKey(String key) {

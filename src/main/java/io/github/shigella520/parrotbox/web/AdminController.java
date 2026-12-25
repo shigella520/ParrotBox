@@ -12,6 +12,8 @@ import io.github.shigella520.parrotbox.settings.AudioChannel;
 import io.github.shigella520.parrotbox.settings.AudioChannelInput;
 import io.github.shigella520.parrotbox.settings.AudioSettings;
 import io.github.shigella520.parrotbox.settings.GeneralSettings;
+import io.github.shigella520.parrotbox.settings.ImageChannel;
+import io.github.shigella520.parrotbox.settings.ImageChannelInput;
 import io.github.shigella520.parrotbox.settings.ImageSettings;
 import io.github.shigella520.parrotbox.settings.SettingsService;
 import io.github.shigella520.parrotbox.settings.Text;
@@ -204,18 +206,54 @@ public class AdminController {
     public Map<String, Object> allSettings(HttpServletRequest request) {
         auth.require(request);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("image", masked(settings.image(), ImageSettings::apiKey));
+        result.put("image", sharedImage(settings.image()));
+        result.put("imageChannels", maskedImageChannels(settings.imageChannels()));
         result.put("audioChannels", maskedChannels(settings.audioChannels()));
         result.put("general", settings.general());
         return result;
     }
 
+    /** Saves the cover settings shared by all channels. Provider fields in the body are ignored. */
     @PutMapping("/settings/image")
     public Map<String, Object> saveImage(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         auth.require(request);
-        ImageSettings saved = settings.saveImage(convert(body.get("settings"), ImageSettings.class),
-                Boolean.TRUE.equals(PageJson.bool(body, "clearApiKey")));
-        return masked(saved, ImageSettings::apiKey);
+        return sharedImage(settings.saveImage(convert(body.get("settings"), ImageSettings.class)));
+    }
+
+    /** Replaces the cover channel list (order = priority). Blank API keys keep the stored key per channel id. */
+    @PutMapping("/settings/image-channels")
+    public List<Map<String, Object>> saveImageChannels(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+        auth.require(request);
+        if (!(body.get("channels") instanceof List<?> raw)) {
+            throw new IllegalArgumentException("channels must be a list.");
+        }
+        List<ImageChannelInput> inputs = new ArrayList<>();
+        for (Object item : raw) {
+            if (!(item instanceof Map<?, ?> map)) {
+                throw new IllegalArgumentException("Each channel must be an object.");
+            }
+            Map<Object, Object> channel = new LinkedHashMap<>(map);
+            boolean clear = Boolean.TRUE.equals(channel.remove("clearApiKey"));
+            inputs.add(new ImageChannelInput(convert(channel, ImageChannel.class), clear));
+        }
+        return maskedImageChannels(settings.saveImageChannels(inputs));
+    }
+
+    /** Shared cover settings without the legacy provider fields, which now live in the channels. */
+    private static Map<String, Object> sharedImage(ImageSettings image) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        json.put("enabled", image.enabled());
+        json.put("imageSize", image.imageSize());
+        json.put("quality", image.quality());
+        json.put("outputFormat", image.outputFormat());
+        json.put("stylePrompt", image.stylePrompt());
+        json.put("promptTemplate", image.promptTemplate());
+        json.put("requestTimeoutSeconds", image.requestTimeoutSeconds());
+        return json;
+    }
+
+    private List<Map<String, Object>> maskedImageChannels(List<ImageChannel> channels) {
+        return channels.stream().map(channel -> masked(channel, ImageChannel::apiKey)).toList();
     }
 
     /** Replaces the narration channel list (order = priority). Blank API keys keep the stored key per channel id. */
@@ -263,10 +301,12 @@ public class AdminController {
         auth.require(request);
         long started = System.nanoTime();
         try {
-            ImageSettings form = convert(body.get("settings"), ImageSettings.class).normalized(settings.image());
-            ImageSettings config = new ImageSettings(true, form.baseUrl(), form.endpointPath(), form.apiKey(),
-                    form.model(), form.imageSize(), form.quality(), form.outputFormat(), form.stylePrompt(),
-                    form.promptTemplate(), form.requestTimeoutSeconds());
+            // Shared settings and one channel, both as currently shown in the form (unsaved).
+            ImageSettings shared = convert(body.get("settings"), ImageSettings.class).normalized(null);
+            String channelId = PageJson.string(body, "channelId");
+            ImageChannel channel = convert(body.get("channel"), ImageChannel.class)
+                    .normalized(channelId, "test", settings.imageChannel(channelId));
+            ImageSettings config = shared.forChannel(channel);
             String problem = config.readinessProblem();
             if (problem != null) {
                 return testResult(false, problem, started, null);

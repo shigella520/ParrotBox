@@ -423,19 +423,103 @@ class ParrotBoxFlowTest {
     void adminSettingsNeverExposeKeysAndRequireLogin() throws Exception {
         JsonNode settings = admin.get("/api/admin/settings").json();
         assertThat(settings.path("image").has("apiKey")).isFalse();
-        assertThat(settings.path("image").path("apiKeyConfigured").asBoolean()).isTrue();
+        assertThat(settings.path("image").has("baseUrl")).isFalse();
+        assertThat(settings.path("imageChannels").path(0).has("apiKey")).isFalse();
+        assertThat(settings.path("imageChannels").path(0).path("apiKeyConfigured").asBoolean()).isTrue();
         assertThat(settings.toString()).doesNotContain("synthetic-image-key");
 
         TestClient anonymous = new TestClient(port);
         assertThat(anonymous.get("/api/admin/settings").status()).isEqualTo(401);
         assertThat(anonymous.post("/api/admin/login", Map.of("password", "wrong")).status()).isEqualTo(403);
 
-        // Saving without a key keeps the stored one.
-        Map<String, Object> image = imageSettings();
-        image.put("apiKey", "");
-        assertThat(admin.put("/api/admin/settings/image", Map.of("settings", image)).json().path("apiKeyConfigured").asBoolean()).isTrue();
-        String stored = jdbc.queryForObject("SELECT value FROM settings WHERE name = 'image'", String.class);
+        // Saving a channel without a key keeps the stored one; clearing removes it.
+        Map<String, Object> channel = imageChannel("main", "主封面", true);
+        channel.put("apiKey", "");
+        assertThat(admin.put("/api/admin/settings/image-channels", Map.of("channels", List.of(channel))).json()
+                .path(0).path("apiKeyConfigured").asBoolean()).isTrue();
+        String stored = jdbc.queryForObject("SELECT value FROM settings WHERE name = 'image_channels'", String.class);
         assertThat(stored).contains("synthetic-image-key");
+        channel.put("clearApiKey", true);
+        assertThat(admin.put("/api/admin/settings/image-channels", Map.of("channels", List.of(channel))).json()
+                .path(0).path("apiKeyConfigured").asBoolean()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT value FROM settings WHERE name = 'image_channels'", String.class))
+                .doesNotContain("synthetic-image-key");
+    }
+
+    @Test
+    void coverFallsBackToTheNextEnabledChannelAndReportsEveryFailure() throws Exception {
+        Map<String, Object> broken = imageChannel("broken", "坏渠道", true);
+        broken.put("endpointPath", "/v1/missing");
+        broken.put("apiKey", "synthetic-broken-key");
+        Map<String, Object> off = imageChannel("off", "停用渠道", false);
+        off.put("apiKey", "synthetic-off-key");
+        Map<String, Object> good = imageChannel("good", "好渠道", true);
+        good.put("apiKey", "synthetic-good-key");
+        configureImageChannels(List.of(broken, off, good));
+        int before = UPSTREAM.imageAuthHeaders.size();
+        TestClient caller = newCaller("cover-fallback");
+        JsonNode page = caller.post("/api/v1/pages", Map.of("title", "封面备用", "markdown", "正文", "narration", false,
+                "wait_seconds", 20)).json();
+        assertThat(page.path("cover").path("status").asText()).isEqualTo("ready");
+        // The broken channel's request never reaches the image handler; the disabled channel is skipped.
+        assertThat(UPSTREAM.imageAuthHeaders.subList(before, UPSTREAM.imageAuthHeaders.size()))
+                .containsExactly("Bearer synthetic-good-key");
+        // Shared settings apply to every channel.
+        assertThat(UPSTREAM.imageRequests.get(UPSTREAM.imageRequests.size() - 1).path("size").asText()).isEqualTo("1536x1024");
+
+        UPSTREAM.imageStatus = 500;
+        JsonNode failed = caller.post("/api/v1/pages", Map.of("title", "全部失败", "markdown", "正文", "narration", false,
+                "wait_seconds", 20)).json();
+        assertThat(failed.path("cover").path("status").asText()).isEqualTo("failed");
+        assertThat(failed.path("cover").path("error").asText()).contains("坏渠道: ", "；好渠道: ", "HTTP 500")
+                .doesNotContain("停用渠道");
+
+        // Turning covers off in the shared settings skips them, whatever the channels say.
+        Map<String, Object> shared = imageSettings();
+        shared.put("enabled", false);
+        assertThat(admin.put("/api/admin/settings/image", Map.of("settings", shared)).status()).isEqualTo(200);
+        JsonNode skipped = caller.post("/api/v1/pages", Map.of("title", "关闭封面", "markdown", "正文", "narration", false)).json();
+        assertThat(skipped.path("cover").path("status").asText()).isEqualTo("skipped");
+        assertThat(skipped.path("cover").path("reason").asText()).isEqualTo("Cover generation is disabled.");
+    }
+
+    @Test
+    void legacyCoverConfigurationBecomesTheOnlyChannelUntilChannelsAreSaved() throws Exception {
+        jdbc.update("DELETE FROM settings WHERE name = 'image_channels'");
+        Map<String, Object> legacy = imageSettings();
+        legacy.put("baseUrl", UPSTREAM.baseUrl());
+        legacy.put("endpointPath", "/v1/images/generations");
+        legacy.put("apiKey", "synthetic-legacy-image-key");
+        legacy.put("model", "legacy-model");
+        jdbc.update("INSERT INTO settings (name, value, updated_at) VALUES ('image', ?, 1) "
+                + "ON CONFLICT(name) DO UPDATE SET value = excluded.value", TestClient.MAPPER.writeValueAsString(legacy));
+
+        JsonNode channels = admin.get("/api/admin/settings").json().path("imageChannels");
+        assertThat(channels.size()).isEqualTo(1);
+        assertThat(channels.get(0).path("id").asText()).isEqualTo("legacy");
+        assertThat(channels.get(0).path("name").asText()).isEqualTo("默认渠道");
+        assertThat(channels.get(0).path("model").asText()).isEqualTo("legacy-model");
+        assertThat(channels.get(0).path("apiKeyConfigured").asBoolean()).isTrue();
+        assertThat(channels.toString()).doesNotContain("synthetic-legacy-image-key");
+
+        int before = UPSTREAM.imageAuthHeaders.size();
+        TestClient caller = newCaller("legacy-cover");
+        JsonNode page = caller.post("/api/v1/pages", Map.of("title", "旧封面配置", "markdown", "正文", "narration", false,
+                "wait_seconds", 20)).json();
+        assertThat(page.path("cover").path("status").asText()).isEqualTo("ready");
+        assertThat(UPSTREAM.imageAuthHeaders.get(before)).isEqualTo("Bearer synthetic-legacy-image-key");
+
+        // Saving the shared settings keeps the migrated provider; saving channels (blank key) keeps the key and then
+        // drops the old copy from the shared row.
+        assertThat(admin.put("/api/admin/settings/image", Map.of("settings", imageSettings())).status()).isEqualTo(200);
+        assertThat(admin.get("/api/admin/settings").json().path("imageChannels").path(0).path("apiKeyConfigured").asBoolean()).isTrue();
+        Map<String, Object> kept = imageChannel("legacy", "默认渠道", true);
+        kept.put("apiKey", "");
+        configureImageChannels(List.of(kept));
+        assertThat(jdbc.queryForObject("SELECT value FROM settings WHERE name = 'image'", String.class))
+                .doesNotContain("synthetic-legacy-image-key");
+        assertThat(jdbc.queryForObject("SELECT value FROM settings WHERE name = 'image_channels'", String.class))
+                .contains("synthetic-legacy-image-key");
     }
 
     private Path coverFile(String token) throws IOException {
@@ -454,8 +538,25 @@ class ParrotBoxFlowTest {
     private void configure(boolean image, Map<String, Object> audio) throws Exception {
         if (image) {
             assertThat(admin.put("/api/admin/settings/image", Map.of("settings", imageSettings())).status()).isEqualTo(200);
+            configureImageChannels(List.of(imageChannel("main", "主封面", true)));
         }
         configureChannels(List.of(channel("main", "主渠道", audio)));
+    }
+
+    private void configureImageChannels(List<Map<String, Object>> channels) throws Exception {
+        TestClient.Response saved = admin.put("/api/admin/settings/image-channels", Map.of("channels", channels));
+        assertThat(saved.status()).as(saved.text()).isEqualTo(200);
+    }
+
+    private static Map<String, Object> imageChannel(String id, String name, boolean enabled) {
+        Map<String, Object> channel = new LinkedHashMap<>();
+        channel.put("id", id);
+        channel.put("name", name);
+        channel.put("enabled", enabled);
+        channel.put("baseUrl", UPSTREAM.baseUrl());
+        channel.put("apiKey", "synthetic-image-key");
+        channel.put("model", "test-image-model");
+        return channel;
     }
 
     private void configureChannels(List<Map<String, Object>> channels) throws Exception {
@@ -487,9 +588,6 @@ class ParrotBoxFlowTest {
     private static Map<String, Object> imageSettings() {
         Map<String, Object> image = new LinkedHashMap<>();
         image.put("enabled", true);
-        image.put("baseUrl", UPSTREAM.baseUrl());
-        image.put("apiKey", "synthetic-image-key");
-        image.put("model", "test-image-model");
         image.put("imageSize", "1536x1024");
         image.put("outputFormat", "png");
         image.put("requestTimeoutSeconds", 30);

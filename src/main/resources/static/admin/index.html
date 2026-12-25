@@ -82,15 +82,48 @@
             </section>
 
             <section data-panel="image" role="tabpanel" hidden>
+                <div class="card">
+                    <h2>封面渠道</h2>
+                    <p class="muted">调用 OpenAI Images 兼容接口生成。按从上到下的顺序，使用第一个启用的渠道；它失败时，依次改用下一个启用的渠道。每个渠道只填接口、Key 和模型，尺寸、格式和提示词在下面的公共设置里，所有渠道共用。</p>
+                    <div class="actions">
+                        <button class="button" type="button" data-channel-add>添加渠道</button>
+                        <button class="button primary" type="button" data-channel-save>保存全部渠道</button>
+                        <span class="status" data-channel-status role="status"></span>
+                    </div>
+                </div>
+                <div class="list" data-channel-list></div>
+                <template data-channel-template>
+                    <form class="card form channel" data-channel>
+                        <div class="channel-head">
+                            <span class="badge" data-channel-rank></span>
+                            <label class="field channel-name"><span>渠道名称</span><input name="name" maxlength="40" required autocomplete="off"></label>
+                            <label class="check"><input type="checkbox" name="enabled"> 启用</label>
+                            <div class="channel-tools">
+                                <button class="button" type="button" data-move="-1" aria-label="上移">↑</button>
+                                <button class="button" type="button" data-move="1" aria-label="下移">↓</button>
+                                <button class="button danger" type="button" data-channel-remove>删除</button>
+                            </div>
+                        </div>
+                        <div class="grid">
+                            <label class="field"><span>接口地址</span><input name="baseUrl" placeholder="https://api.openai.com" autocomplete="off"></label>
+                            <label class="field"><span>接口路径</span><input name="endpointPath" placeholder="/v1/images/generations" autocomplete="off"></label>
+                            <label class="field"><span>API Key</span><input name="apiKey" type="password" autocomplete="new-password" data-key-input></label>
+                            <label class="field"><span>模型</span><input name="model" placeholder="gpt-image-1" autocomplete="off"></label>
+                        </div>
+                        <label class="check" data-clear-key hidden><input type="checkbox" name="clearApiKey"> 清除已保存的 API Key</label>
+                        <div class="actions">
+                            <button class="button" type="button" data-channel-test>生成测试图（会计费）</button>
+                            <span class="status" data-form-status role="status"></span>
+                        </div>
+                        <img class="test-image" data-test-output alt="测试封面" hidden>
+                    </form>
+                </template>
+
                 <form class="card form" data-settings-form="image">
-                    <h2>封面图</h2>
-                    <p class="muted">调用 OpenAI Images 兼容接口生成，按原图尺寸保存，不裁切（iMessage 预览按原比例完整显示）。</p>
+                    <h2>公共设置</h2>
+                    <p class="muted">所有封面渠道共用。按原图尺寸保存，不裁切（iMessage 预览按原比例完整显示）。测试图也按这里当前填写的内容生成。</p>
                     <label class="check"><input type="checkbox" name="enabled"> 启用封面生成</label>
                     <div class="grid">
-                        <label class="field"><span>接口地址</span><input name="baseUrl" placeholder="https://api.openai.com" autocomplete="off"></label>
-                        <label class="field"><span>接口路径</span><input name="endpointPath" placeholder="/v1/images/generations" autocomplete="off"></label>
-                        <label class="field"><span>API Key</span><input name="apiKey" type="password" autocomplete="new-password" data-key-input></label>
-                        <label class="field"><span>模型</span><input name="model" placeholder="gpt-image-1" autocomplete="off"></label>
                         <label class="field"><span>尺寸</span>
                             <select name="imageSize">
                                 <option value="1536x1024">1536×1024（横版，推荐）</option>
@@ -104,17 +137,14 @@
                         </label>
                         <label class="field"><span>超时（秒）</span><input name="requestTimeoutSeconds" type="number" min="10" max="1800"></label>
                     </div>
-                    <label class="check" data-clear-key hidden><input type="checkbox" name="clearApiKey"> 清除已保存的 API Key</label>
                     <label class="field"><span>默认风格</span><textarea name="stylePrompt" rows="3"></textarea></label>
                     <label class="field"><span>提示词模板</span><textarea name="promptTemplate" rows="12" spellcheck="false"></textarea>
                         <small class="muted">可用占位符：{{title}} {{subtitle}} {{excerpt}}（正文前 1500 字）{{style}}（默认风格加上调用方传的 image_style）。</small>
                     </label>
                     <div class="actions">
-                        <button class="button primary" type="submit">保存</button>
-                        <button class="button" type="button" data-test="image">生成测试图（会计费）</button>
+                        <button class="button primary" type="submit">保存公共设置</button>
                         <span class="status" data-form-status role="status"></span>
                     </div>
-                    <img class="test-image" data-test-output alt="测试封面" hidden>
                 </form>
             </section>
 

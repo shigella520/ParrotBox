@@ -27,6 +27,7 @@ final class FakeUpstream implements AutoCloseable {
     private final HttpServer server;
     private final ObjectMapper mapper = new ObjectMapper();
     final List<JsonNode> imageRequests = new CopyOnWriteArrayList<>();
+    final List<String> imageAuthHeaders = new CopyOnWriteArrayList<>();
     final List<JsonNode> audioRequests = new CopyOnWriteArrayList<>();
     final List<String> audioAuthHeaders = new CopyOnWriteArrayList<>();
     volatile int imageStatus = 200;
@@ -56,6 +57,7 @@ final class FakeUpstream implements AutoCloseable {
 
     private void image(HttpExchange exchange) throws IOException {
         imageRequests.add(mapper.readTree(exchange.getRequestBody()));
+        imageAuthHeaders.add(String.valueOf(exchange.getRequestHeaders().getFirst("Authorization")));
         CountDownLatch gate = imageGate;
         if (gate != null) {
             try {

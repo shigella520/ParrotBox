@@ -62,7 +62,7 @@ public class PageService {
 
         boolean wantCover = request.cover() == null || request.cover();
         boolean wantAudio = request.narration() == null || request.narration();
-        String coverProblem = wantCover ? settings.image().readinessProblem() : "Not requested.";
+        String coverProblem = wantCover ? settings.imageReadinessProblem() : "Not requested.";
         String audioProblem = wantAudio ? settings.audioReadinessProblem() : "Not requested.";
 
         String token = newToken();
@@ -180,7 +180,7 @@ public class PageService {
             throw new IllegalStateException("Revoked pages cannot be regenerated.");
         }
         if (cover) {
-            String problem = settings.image().readinessProblem();
+            String problem = settings.imageReadinessProblem();
             if (problem != null) {
                 throw new IllegalStateException(problem);
             }

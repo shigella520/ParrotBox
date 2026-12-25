@@ -5,6 +5,7 @@ import io.github.shigella520.parrotbox.page.PageRepository;
 import io.github.shigella520.parrotbox.render.MarkdownRenderer;
 import io.github.shigella520.parrotbox.settings.AudioChannel;
 import io.github.shigella520.parrotbox.settings.AudioSettings;
+import io.github.shigella520.parrotbox.settings.ImageChannel;
 import io.github.shigella520.parrotbox.settings.ImageSettings;
 import io.github.shigella520.parrotbox.settings.SettingsService;
 import io.github.shigella520.parrotbox.settings.Text;
@@ -81,34 +82,51 @@ public class GenerationService {
         if (page == null) {
             return;
         }
-        ImageSettings config = settings.image();
-        String key = null;
-        try {
-            String problem = config.readinessProblem();
-            if (problem != null) {
-                throw new UpstreamException(problem);
-            }
-            ImageGenerator.GeneratedImage image = images.generate(config, coverPrompt(page, config));
-            key = storage.save(page.token(), "cover-" + job + "." + image.format(), image.bytes());
-            String previous = page.coverKey();
-            if (pages.completeCover(pageId, job, key, clock.millis())) {
-                if (previous != null && !previous.equals(key)) {
-                    storage.delete(previous);
+        // Channels in priority order: the first enabled channel that succeeds produces the cover.
+        ImageSettings shared = settings.image();
+        List<ImageChannel> channels = settings.enabledImageChannels();
+        List<String> failures = new ArrayList<>();
+        if (!shared.enabled()) {
+            failures.add("Cover generation is disabled.");
+        } else if (channels.isEmpty()) {
+            failures.add("No cover channel is enabled.");
+        }
+        for (ImageChannel channel : channels) {
+            ImageSettings config = shared.forChannel(channel);
+            String key = null;
+            try {
+                String problem = config.readinessProblem();
+                if (problem != null) {
+                    throw new UpstreamException(problem);
                 }
-                log.info("cover_ready page={} job={} durationMs={}", pageId, job, image.durationMs());
-            } else {
+                ImageGenerator.GeneratedImage image = images.generate(config, coverPrompt(page, config));
+                key = storage.save(page.token(), "cover-" + job + "." + image.format(), image.bytes());
+                String previous = page.coverKey();
+                if (pages.completeCover(pageId, job, key, clock.millis())) {
+                    if (previous != null && !previous.equals(key)) {
+                        storage.delete(previous);
+                    }
+                    log.info("cover_ready page={} job={} channel={} durationMs={}", pageId, job, channel.id(),
+                            image.durationMs());
+                } else {
+                    storage.delete(key);
+                }
+                return;
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                pages.failCover(pageId, job, "Generation was interrupted.", clock.millis());
+                storage.delete(key);
+                return;
+            } catch (Exception exception) {
+                String message = safeMessage(exception, "Cover generation failed.");
+                log.warn("cover_channel_failed page={} job={} channel={} error={}", pageId, job, channel.id(), message);
+                failures.add(channel.name() + ": " + message);
                 storage.delete(key);
             }
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            pages.failCover(pageId, job, "Generation was interrupted.", clock.millis());
-            storage.delete(key);
-        } catch (Exception exception) {
-            String message = safeMessage(exception, "Cover generation failed.");
-            log.warn("cover_failed page={} job={} error={}", pageId, job, message);
-            pages.failCover(pageId, job, message, clock.millis());
-            storage.delete(key);
         }
+        String message = Text.truncate(String.join("；", failures), 500);
+        log.warn("cover_failed page={} job={} error={}", pageId, job, message);
+        pages.failCover(pageId, job, message, clock.millis());
     }
 
     void runAudio(long pageId, long job) {
